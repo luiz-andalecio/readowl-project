@@ -6,28 +6,43 @@ import NotificationCard, { Notification } from "@/components/ui/notifications/No
 import { CheckSquare, Trash2 } from "lucide-react";
 
 // Simulação: buscar notificações do backend
-function fetchNotifications(): Promise<Notification[]> {
-    // Busca real das notificações do backend
-    return fetch("/api/notifications")
-        .then(res => res.json())
-        .then((arr) => {
-            if (!Array.isArray(arr)) return [];
-            return arr.map((n: any) => ({
-                id: n.id,
-                type: (n.type || "").toLowerCase(),
-                bookCoverUrl: n.bookCoverUrl || "",
-                bookTitle: n.bookTitle || "",
-                chapterTitle: n.chapterTitle,
-                authorName: n.authorName || n.commenterName || "",
-                commenterName: n.commenterName,
-                commentContent: n.commentContent,
-                replyContent: n.replyContent,
-                originalComment: n.originalComment,
-                chapterSnippet: n.chapterSnippet,
-                createdAt: n.createdAt,
-                checked: false,
-            }));
-        });
+type RawNotification = {
+    id: string;
+    type?: string;
+    bookCoverUrl?: string;
+    bookTitle?: string;
+    chapterTitle?: string;
+    authorName?: string;
+    commenterName?: string;
+    commentContent?: string;
+    replyContent?: string;
+    originalComment?: string;
+    chapterSnippet?: string;
+    createdAt: string;
+};
+
+async function fetchNotifications(): Promise<Notification[]> {
+    const res = await fetch("/api/notifications");
+    const arr: RawNotification[] = await res.json();
+    if (!Array.isArray(arr)) {
+        return [];
+    } else {
+        return arr.map((n) => ({
+            id: n.id,
+            type: n.type as Notification["type"],
+            bookCoverUrl: n.bookCoverUrl || "",
+            bookTitle: n.bookTitle || "",
+            chapterTitle: n.chapterTitle,
+            authorName: n.authorName || n.commenterName || "",
+            commenterName: n.commenterName,
+            commentContent: n.commentContent,
+            replyContent: n.replyContent,
+            originalComment: n.originalComment,
+            chapterSnippet: n.chapterSnippet,
+            createdAt: n.createdAt,
+            checked: false,
+        }));
+    }
 }
 
 export default function Notifications() {
@@ -43,7 +58,11 @@ export default function Notifications() {
     const handleCheck = (id: string, checked: boolean) => {
         setSelected(prev => {
             const next = new Set(prev);
-            checked ? next.add(id) : next.delete(id);
+            if (checked) {
+                next.add(id);
+            } else {
+                next.delete(id);
+            }
             return next;
         });
     };
