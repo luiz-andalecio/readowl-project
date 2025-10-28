@@ -4,9 +4,9 @@ import { redirect } from "next/navigation";
 import Navbar from "@/components/ui/navbar/Navbar";
 import { Breadcrumb } from "@/components/ui/navbar/Breadcrumb";
 import prisma from "@/lib/prisma";
-import BannerCarousel from "@/components/sections/BannerCarousel";
+import BannerCarousel from "@/components/book/BannerCarousel";
 import BookCarousel, { type CarouselBook } from "@/components/book/BookCarousel";
-import LatestReleasesTable from '@/components/sections/LatestReleasesTable';
+import LatestReleasesTable from '@/components/book/LatestReleasesTable';
 import { AppRole } from "@/types/user";
 import {
     Sparkles,
