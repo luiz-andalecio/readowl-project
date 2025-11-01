@@ -6,7 +6,7 @@ import GoogleButton from "@/components/ui/button/GoogleButton";
 
 import { useState } from "react";
 import MagicNotification, { MagicNotificationProps } from "@/components/ui/modal/MagicNotification";
-import { signIn } from "next-auth/react";
+import { signIn, signOut } from "next-auth/react";
 import { User as UserIcon, Key, Eye, EyeOff } from "lucide-react";
 
 function Login() {
@@ -76,9 +76,13 @@ function Login() {
         </div>
         {/* Google authentication button */}
         <GoogleButton
-          onClick={() => {
+          onClick={async () => {
             document.cookie = `rw_rem=${remember ? "yes" : "no"}; Path=/; SameSite=Lax; ${remember ? "Max-Age=2592000;" : ""}`;
-            signIn("google", { callbackUrl: "/home" });
+            // Ensure any existing NextAuth session is cleared before starting a new OAuth flow
+            // This avoids reusing the previous authenticated session in the app
+            try { await signOut({ redirect: false }); } catch {}
+            // Force Google account picker; provider-level is set too, but we pass it explicitly here
+            await signIn("google", { callbackUrl: "/home", prompt: "select_account" });
           }}
         />
         <hr />

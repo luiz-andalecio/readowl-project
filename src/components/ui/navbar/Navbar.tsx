@@ -21,10 +21,26 @@ export default function FloatingNavbar() {
     const [logoutOpen, setLogoutOpen] = useState(false); // confirm logout modal
     const ticking = useRef(false);
 
+    const [unread, setUnread] = useState<number>(0);
     const links: NavLink[] = [
         { label: 'Biblioteca', href: '/library' },
         { label: 'Notificações', href: '/notifications' },
     ];
+
+    useEffect(() => {
+        let ignore = false;
+        const load = async () => {
+            try {
+                const res = await fetch('/api/notifications/count', { cache: 'no-store' });
+                const data = await res.json();
+                if (!ignore && typeof data?.unread === 'number') setUnread(data.unread);
+            } catch {}
+        };
+        load();
+        // Refresh count when navigating to notifications page and returning
+        const id = setInterval(load, 30000);
+        return () => { ignore = true; clearInterval(id); };
+    }, [pathname]);
 
     // Scroll hide / show logic
     useEffect(() => {
@@ -81,7 +97,12 @@ export default function FloatingNavbar() {
                                         className={`relative flex items-center gap-1.5 px-1 text-readowl-purple-extralight/80 hover:text-white transition-colors after:transition-opacity after:duration-300 after:ease-out after:bg-white/70 after:h-[2px] after:w-full after:absolute after:left-0 after:-bottom-1 ${pathname?.startsWith(l.href) ? activeClass : 'after:opacity-0 hover:after:opacity-60'}`}
                                     >
                                         <Icon className="w-4 h-4 opacity-90" />
-                                        <span>{l.label}</span>
+                                        <span className="relative">
+                                            {l.label}
+                                            {l.href.startsWith('/notifications') && unread > 0 && (
+                                                <span className="ml-1 inline-flex items-center justify-center text-[10px] min-w-[14px] h-[14px] px-1 rounded-full bg-red-500 text-white align-middle">{unread > 99 ? '99+' : unread}</span>
+                                            )}
+                                        </span>
                                     </button>
                                 );
                             })}

@@ -58,7 +58,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
 						chapterId: chapter.id,
 						bookTitle: book.title,
 						chapterTitle: chapter.title,
-						bookCoverUrl: undefined,
+						bookCoverUrl: book.coverUrl || undefined,
 						authorName: session.user.name,
 						chapterSnippet: content.slice(0, 300),
 					}

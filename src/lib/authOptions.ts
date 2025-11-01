@@ -23,7 +23,13 @@ export const authOptions: NextAuthOptions = {
 						clientId: process.env.GOOGLE_CLIENT_ID as string,
 						clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
 						authorization: {
-							params: { prompt: "consent", access_type: "offline", response_type: "code" },
+							// Force showing account picker to avoid reusing previous Google session
+							// Keep consent for refresh token issuance in some scenarios
+							params: {
+								prompt: "select_account consent",
+								access_type: "offline",
+								response_type: "code",
+							},
 						},
 					}),
 				]),
@@ -148,7 +154,12 @@ export const authOptions: NextAuthOptions = {
 			return token;
 		},
 	},
-	events: {},
+	events: {
+		async signOut() {
+			// No-op here; we rely on NextAuth to clear the session cookie.
+			// If you cache authProvider in a client store, clear it on signOut client-side as well.
+		},
+	},
 	pages: { signIn: "/login" },
 };
 

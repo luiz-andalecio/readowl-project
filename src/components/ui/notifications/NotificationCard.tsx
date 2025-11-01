@@ -1,13 +1,8 @@
 "use client";
 import React from "react";
+import { stripHtmlToText } from "@/lib/sanitize";
 import Image from "next/image";
-import {
-  MessageSquare,
-  MessageSquareText,
-  BookOpen,
-  Trash2,
-  CheckSquare,
-} from "lucide-react";
+import { MessageSquare, MessageSquareText, BookOpen, Trash2, Check } from "lucide-react";
 
 export type NotificationType =
   | "BOOK_COMMENT"
@@ -28,7 +23,10 @@ export type Notification = {
   originalComment?: string;
   chapterSnippet?: string;
   createdAt: string | Date;
+  // UI selection (checkbox) for bulk actions
   checked?: boolean;
+  // Read state (unread when false)
+  read?: boolean;
 };
 
 interface Props {
@@ -75,12 +73,13 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
     chapterSnippet,
     createdAt,
     checked,
+    read,
   } = notification;
 
   const titleByType = () => {
-    if (type === "BOOK_COMMENT") return "Novo comentário na sua obra";
-    if (type === "CHAPTER_COMMENT") return "Novo comentário no capítulo";
-    if (type === "NEW_CHAPTER") return "Novo capítulo";
+    if (type === "BOOK_COMMENT") return "Novo comentário na sua obra!";
+    if (type === "CHAPTER_COMMENT") return "Novo comentário no capítulo!";
+    if (type === "NEW_CHAPTER") return bookTitle || "Novo capítulo!"; // mostra o título do livro ao lado do ícone
     return "Atualização";
   };
 
@@ -97,7 +96,7 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
           </div>
           {commentContent && (
             <div className="text-sm text-readowl-purple-extradark/90 line-clamp-3">
-              Conteúdo: <span className="font-ptserif">{commentContent}</span>
+              Conteúdo: <span className="font-ptserif">{stripHtmlToText(commentContent)}</span>
             </div>
           )}
         </>
@@ -107,7 +106,7 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
       return (
         <>
           <div className="text-sm text-readowl-purple-extradark">
-            <span className="font-semibold">{titleByType()}</span>{" "}
+            <span className="font-semibold">Novo comentário no capítulo: </span>{" "}
             <span className="font-ptserif">“{chapterTitle}”</span> da sua obra <span className="font-ptserif">“{bookTitle}”</span>
           </div>
           <div className="text-sm text-readowl-purple-extradark/90">
@@ -115,7 +114,7 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
           </div>
           {commentContent && (
             <div className="text-sm text-readowl-purple-extradark/90 line-clamp-3">
-              Conteúdo: <span className="font-ptserif">{commentContent}</span>
+              Conteúdo: <span className="font-ptserif">{stripHtmlToText(commentContent)}</span>
             </div>
           )}
         </>
@@ -124,18 +123,15 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
     if (type === "NEW_CHAPTER") {
       return (
         <>
-          <div className="text-sm text-readowl-purple-extradark">
-            <span className="font-semibold">{titleByType()}</span> de <span className="font-ptserif">“{bookTitle}”</span>
+          <div className="text-sm text-readowl-purple-extradark/90"><strong>
+            De: </strong><span>{authorName}</span>
           </div>
-          <div className="text-sm text-readowl-purple-extradark/90">
-            De: <span className="font-semibold">{authorName}</span>
-          </div>
-          <div className="text-sm text-readowl-purple-extradark/90">
-            Capítulo: <span className="font-ptserif">“{chapterTitle}”</span>
+          <div className="text-sm text-readowl-purple-extradark/90"><strong>
+            Novo capítulo: </strong><span className="font-ptserif">“{chapterTitle}”</span>
           </div>
           {chapterSnippet && (
             <div className="text-sm text-readowl-purple-extradark/90 line-clamp-3">
-              Conteúdo: <span className="font-ptserif">{chapterSnippet}</span>
+              <strong> Conteúdo: </strong><span className="font-ptserif">{stripHtmlToText(chapterSnippet)}</span>
             </div>
           )}
         </>
@@ -149,12 +145,12 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
         </div>
         {replyContent && (
           <div className="text-sm text-readowl-purple-extradark/90 line-clamp-3">
-            Resposta: <span className="font-ptserif">{replyContent}</span>
+            Resposta: <span className="font-ptserif">{stripHtmlToText(replyContent)}</span>
           </div>
         )}
         {originalComment && (
           <div className="text-xs text-readowl-purple-extradark/70 line-clamp-2 mt-1">
-            Original: <span className="font-ptserif">{originalComment}</span>
+            Original: <span className="font-ptserif">{stripHtmlToText(originalComment)}</span>
           </div>
         )}
       </>
@@ -165,6 +161,7 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
     onClick?.(id);
   };
 
+  const unread = read === false || read === undefined; // default to unread when not provided
   return (
     <div
       role="button"
@@ -173,13 +170,13 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") handleCardClick();
       }}
-      className="group w-full bg-white border border-readowl-purple/30 hover:border-readowl-purple/60 transition rounded-md shadow-sm hover:shadow-md p-3 mb-3"
+      className={`group relative w-full border rounded-md shadow-sm p-3 mb-3 min-h-[144px] ${unread ? "bg-readowl-purple-extralight/95 border-readowl-purple/60" : "bg-white border-readowl-purple/30"} hover:bg-white`}
     >
-      <div className="grid grid-cols-[72px_1fr_auto] gap-3 items-start">
+      <div className="grid grid-cols-[108px_1fr_auto] gap-3 items-start">
         {/* Left cover */}
-        <div className="relative w-[72px] h-[72px] rounded overflow-hidden bg-readowl-purple-extralight">
+        <div className="relative w-[108px] h-[144px] rounded overflow-hidden bg-readowl-purple-extralight">
           {bookCoverUrl ? (
-            <Image src={bookCoverUrl} alt={bookTitle || "Capa"} fill sizes="72px" className="object-cover" />
+            <Image src={bookCoverUrl} alt={bookTitle || "Capa"} fill sizes="108px" className="object-cover" />
           ) : (
             <div className="w-full h-full flex items-center justify-center text-readowl-purple/70">
               <BookOpen size={28} />
@@ -192,8 +189,9 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
           <div className="flex items-center gap-2 text-readowl-purple-extradark mb-1">
             <LeadingIcon type={type} />
             <span className="font-semibold">{titleByType()}</span>
+            {unread && (<span className="ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-readowl-purple text-white">Novo</span>)}
           </div>
-          <div className="space-y-0.5 font-ptserif">
+          <div className="space-y-0.5 font-ptserif text-readowl-purple-extralight">
             {bodyByType()}
           </div>
         </div>
@@ -202,21 +200,17 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
         <div className="flex flex-col items-end gap-2">
           <div className="text-xs text-readowl-purple-extradark/70">{formatDate(createdAt)}</div>
           <div className="flex items-center gap-2">
-            <label
-              className="inline-flex items-center gap-1 text-readowl-purple-extradark/80 cursor-pointer select-none"
-              onClick={(e) => e.stopPropagation()}
-            >
+            <label className="inline-flex items-center cursor-pointer select-none" onClick={(e) => e.stopPropagation()}>
               <input
                 type="checkbox"
                 checked={!!checked}
                 onChange={(e) => onCheck(id, e.target.checked)}
-                className="accent-readowl-purple"
+                className="accent-readowl-purple h-6 w-6"
               />
-              <CheckSquare size={18} />
             </label>
             <button
               aria-label="Excluir notificação"
-              className="p-1.5 rounded text-red-600 hover:bg-red-50"
+              className="p-1.5 rounded text-red-600"
               onClick={(e) => {
                 e.stopPropagation();
                 onDelete(id);
@@ -226,6 +220,10 @@ export default function NotificationCard({ notification, onCheck, onDelete, onCl
             </button>
           </div>
         </div>
+      </div>
+      {/* Read-check icon at card bottom-right */}
+      <div className="pointer-events-none absolute bottom-2 right-2">
+        <Check size={24} className={unread ? "text-readowl-purple/40" : "text-readowl-purple"} />
       </div>
     </div>
   );

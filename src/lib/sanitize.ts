@@ -164,3 +164,23 @@ export function normalizeHtmlSpacing(html: string): string {
   out = out.replace(/(?:\s*<p\b[^>]*>\s*<\/p>\s*){2,}/gi, '');
   return out;
 }
+
+// Strip all HTML tags and decode a few common entities to plain text
+export function stripHtmlToText(html: string): string {
+  if (!html) return '';
+  // Remove tags
+  let text = html.replace(/<[^>]*>/g, ' ');
+  // Normalize spaces
+  text = text.replace(/\s+/g, ' ').trim();
+  // Basic entity decoding for common cases
+  const entities: Record<string, string> = {
+    '&nbsp;': ' ',
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#39;': "'",
+  };
+  text = text.replace(/(&nbsp;|&amp;|&lt;|&gt;|&quot;|&#39;)/g, (m) => entities[m] || m);
+  return text;
+}

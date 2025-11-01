@@ -71,7 +71,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
           type: "BOOK_COMMENT",
           bookId: book.id,
           bookTitle: book.title,
-          bookCoverUrl: undefined, // Adapte se tiver cover
+          bookCoverUrl: book.coverUrl || undefined,
           commenterName: session.user.name,
           commentContent: content,
         }
