@@ -20,8 +20,9 @@ type ChapterDto = { id: string; title: string; content: string; createdAt: strin
 export default function BookTabs({ canManage: canManageProp }: { canManage?: boolean } = {}) {
   const { data: session } = useSession();
   const params = useParams<{ slug: string }>();
+  const search = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   const slug = (params?.slug as string) || '';
-  const [tab, setTab] = React.useState<Tab>('chapters');
+  const [tab, setTab] = React.useState<Tab>(() => (search?.get('tab') === 'comments' ? 'comments' : 'chapters'));
   const [loading, setLoading] = React.useState(true);
   const [volumes, setVolumes] = React.useState<VolumeDto[]>([]);
   const [chapters, setChapters] = React.useState<ChapterDto[]>([]);
