@@ -7,7 +7,7 @@ import { Eye, FilePenLine, Trash2 } from 'lucide-react';
 export type ChapterView = {
   id: string;
   title: string;
-  content: string;
+  content?: string; // optional on lists to reduce payload
   createdAt: string | Date;
 };
 
@@ -18,6 +18,7 @@ type Props = {
   canManage?: boolean; // owner or admin
   onEditChapter?: (chapterId: string) => void;
   onDeleteChapter?: (chapterId: string) => void;
+  initialViews?: number | null; // optional pre-fetched views
 };
 
 function wordsCountFromHtml(html: string): number {
@@ -32,7 +33,7 @@ function wordsCountFromHtml(html: string): number {
   return text.split(/\s+/).length;
 }
 
-export default function ChapterCard({ slug, chapter, standalone = false, canManage = false, onEditChapter, onDeleteChapter }: Props) {
+export default function ChapterCard({ slug, chapter, standalone = false, canManage = false, onEditChapter, onDeleteChapter, initialViews = null }: Props) {
   const dateStr = (() => {
     const d = new Date(chapter.createdAt);
     return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -41,13 +42,14 @@ export default function ChapterCard({ slug, chapter, standalone = false, canMana
     const d = new Date(chapter.createdAt);
     return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   })();
-  const words = wordsCountFromHtml(chapter.content);
+  const words = wordsCountFromHtml(chapter.content || '');
   const chapterSlug = slugify(chapter.title);
-  const [views, setViews] = React.useState<number | null>(null);
+  const [views, setViews] = React.useState<number | null>(initialViews);
   React.useEffect(() => {
     let ignore = false;
     (async () => {
       if (!canManage) return; // only author/admin sees per-chapter views
+      if (typeof initialViews === 'number') return; // already provided by parent
       try {
         const res = await fetch(`/api/books/${slug}/chapters/${chapterSlug}/views`, { cache: 'no-store' });
         if (!res.ok) return;
@@ -56,7 +58,7 @@ export default function ChapterCard({ slug, chapter, standalone = false, canMana
       } catch {}
     })();
     return () => { ignore = true; };
-  }, [slug, chapterSlug, canManage]);
+  }, [slug, chapterSlug, canManage, initialViews]);
 
   return (
     <div

@@ -13,8 +13,16 @@ export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: stri
 	const { slug } = await ctx.params;
 	const book = await findBookBySlug(slug);
 	if (!book) return NextResponse.json({ error: 'Livro não encontrado' }, { status: 404 });
-	const chapters = await prisma.chapter.findMany({ where: { bookId: book.id }, orderBy: [{ title: 'asc' }] });
-	return NextResponse.json({ chapters });
+	// Lightweight listing: only fields needed on index; avoids transferring heavy HTML content
+	const chapters = await prisma.chapter.findMany({
+		where: { bookId: book.id },
+		orderBy: [{ title: 'asc' }],
+		select: { id: true, title: true, createdAt: true, volumeId: true },
+	});
+	return NextResponse.json(
+		{ chapters },
+		{ headers: { 'Cache-Control': 'public, max-age=5, s-maxage=60' } }
+	);
 }
 
 export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {

@@ -1,5 +1,6 @@
 "use client";
 import React from 'react';
+import { slugify } from '@/lib/slug';
 import { SendHorizontal, X, Pencil, Trash2 } from 'lucide-react';
 import ChapterCard, { ChapterView } from './ChapterCard';
 
@@ -13,9 +14,10 @@ type Props = {
   onEditChapter?: (chapterId: string) => void;
   onDeleteChapter?: (chapterId: string) => void;
   slug: string; // book slug
+  chapterViewsBySlug?: Record<string, number>; // optional batch views map
 };
 
-export default function VolumeSection({ title, volumeId, chapters, canManage = false, onRename, onDelete, onEditChapter, onDeleteChapter, slug }: Props) {
+export default function VolumeSection({ title, volumeId, chapters, canManage = false, onRename, onDelete, onEditChapter, onDeleteChapter, slug, chapterViewsBySlug }: Props) {
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState(false);
   const [name, setName] = React.useState(title);
@@ -113,9 +115,13 @@ export default function VolumeSection({ title, volumeId, chapters, canManage = f
           {chapters.length === 0 && (
             <div className="text-white/90 italic">Este volume ainda não possui capítulos.</div>
           )}
-          {first.map((c) => (
-            <ChapterCard key={c.id} slug={slug} chapter={c} canManage={canManage} onEditChapter={onEditChapter} onDeleteChapter={onDeleteChapter} />
-          ))}
+          {first.map((c) => {
+            const s = c.title ? slugify(c.title) : '';
+            const v = s && chapterViewsBySlug ? chapterViewsBySlug[s] ?? null : null;
+            return (
+              <ChapterCard key={c.id} slug={slug} chapter={c} canManage={canManage} onEditChapter={onEditChapter} onDeleteChapter={onDeleteChapter} initialViews={v} />
+            );
+          })}
           {rest.length > 0 && !showAll && (
             <div className="pt-1">
               <button
@@ -129,9 +135,13 @@ export default function VolumeSection({ title, volumeId, chapters, canManage = f
           )}
           {showAll && rest.length > 0 && (
             <div className="mt-2 space-y-2 animate-[fadeIn_.25s_ease]">
-              {rest.map((c) => (
-                <ChapterCard key={c.id} slug={slug} chapter={c} canManage={canManage} onEditChapter={onEditChapter} onDeleteChapter={onDeleteChapter} />
-              ))}
+              {rest.map((c) => {
+                const s = c.title ? slugify(c.title) : '';
+                const v = s && chapterViewsBySlug ? chapterViewsBySlug[s] ?? null : null;
+                return (
+                  <ChapterCard key={c.id} slug={slug} chapter={c} canManage={canManage} onEditChapter={onEditChapter} onDeleteChapter={onDeleteChapter} initialViews={v} />
+                );
+              })}
             </div>
           )}
         </div>

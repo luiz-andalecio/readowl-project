@@ -9,13 +9,13 @@ import ChapterCard from './ChapterCard';
 import Modal from '@/components/ui/modal/Modal';
 import { useSession } from 'next-auth/react';
 import { useParams, useRouter } from 'next/navigation';
-import { slugify } from '@/lib/slug';
 import VolumeCreateInput from '@/components/volume/VolumeCreateInput';
+import { slugify } from '@/lib/slug';
 
 type Tab = 'chapters' | 'comments';
 
 type VolumeDto = { id: string; title: string };
-type ChapterDto = { id: string; title: string; content: string; createdAt: string; volumeId: string | null };
+type ChapterDto = { id: string; title: string; content?: string; createdAt: string; volumeId: string | null };
 
 export default function BookTabs({ canManage: canManageProp }: { canManage?: boolean } = {}) {
   const { data: session } = useSession();
@@ -27,6 +27,7 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
   const [volumes, setVolumes] = React.useState<VolumeDto[]>([]);
   const [chapters, setChapters] = React.useState<ChapterDto[]>([]);
   const [newVolumeTitle, setNewVolumeTitle] = React.useState('');
+  const [chapterViewsBySlug, setChapterViewsBySlug] = React.useState<Record<string, number>>({});
   const [comments, setComments] = React.useState<CommentDto[]>([]);
   const [commentsCount, setCommentsCount] = React.useState(0);
   const canManage = typeof canManageProp === 'boolean' ? canManageProp : (!!session?.user && session.user.role === 'ADMIN');
@@ -48,7 +49,19 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
         ]);
         if (ignore) return;
         setVolumes((v.volumes || []).sort((a: VolumeDto, b: VolumeDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })));
-        setChapters((c.chapters || []).sort((a: ChapterDto, b: ChapterDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })));
+        const list = (c.chapters || []).sort((a: ChapterDto, b: ChapterDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }));
+        setChapters(list);
+        // Batch-fetch per-chapter views for owner/admin to avoid N calls
+        if (canManage) {
+          const slugs = list.map((x: ChapterDto) => slugify(x.title)).join(',');
+          try {
+            const res = await fetch(`/api/books/${slug}/chapters/views?slugs=${encodeURIComponent(slugs)}`);
+            const data = await res.json().catch(() => ({}));
+            setChapterViewsBySlug(data?.items || {});
+          } catch { setChapterViewsBySlug({}); }
+        } else {
+          setChapterViewsBySlug({});
+        }
         setComments(co.comments || []);
         setCommentsCount((co.comments || []).length + (co.comments || []).reduce((acc: number, it: CommentDto) => acc + (it.replies?.length || 0), 0));
       } catch { }
@@ -56,7 +69,7 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
     }
     if (slug) load();
     return () => { ignore = true; };
-  }, [slug]);
+  }, [slug, canManage]);
 
   async function refetchAll() {
     setLoading(true);
@@ -67,7 +80,18 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
         fetch(`/api/books/${slug}/comments`).then(r => r.ok ? r.json() : Promise.reject(r)),
       ]);
       setVolumes((v.volumes || []).sort((a: VolumeDto, b: VolumeDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })));
-      setChapters((c.chapters || []).sort((a: ChapterDto, b: ChapterDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })));
+      const list = (c.chapters || []).sort((a: ChapterDto, b: ChapterDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }));
+      setChapters(list);
+      if (canManage) {
+        const slugs = list.map((x: ChapterDto) => slugify(x.title)).join(',');
+        try {
+          const res = await fetch(`/api/books/${slug}/chapters/views?slugs=${encodeURIComponent(slugs)}`);
+          const data = await res.json().catch(() => ({}));
+          setChapterViewsBySlug(data?.items || {});
+        } catch { setChapterViewsBySlug({}); }
+      } else {
+        setChapterViewsBySlug({});
+      }
       setComments(co.comments || []);
       setCommentsCount((co.comments || []).length + (co.comments || []).reduce((acc: number, it: CommentDto) => acc + (it.replies?.length || 0), 0));
     } finally {
@@ -134,9 +158,7 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
               {/* Counters */}
               <div className="flex items-center justify-between text-white/90 mb-2">
                 <div className="text-sm">{volumes.length} volume{volumes.length === 1 ? '' : 's'} · {chapters.length} capítulo{chapters.length === 1 ? '' : 's'}</div>
-                <div className="text-sm">
-                  {chapters.reduce((sum, c) => { const t = c.content.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim(); return sum + (t ? t.split(/\s+/).length : 0); }, 0).toLocaleString('pt-BR')} palavras
-                </div>
+                {/* Words total omitted for performance when content is not loaded */}
               </div>
               {/* Create volume (owner/admin) */}
               {canManage && (
@@ -153,6 +175,7 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
                     volumeId={v.id}
                     chapters={chapters.filter(c => c.volumeId === v.id)}
                     slug={slug}
+                    chapterViewsBySlug={chapterViewsBySlug}
                     canManage={canManage}
                     onRename={async (id, newTitle) => {
                       await fetch(`/api/books/${slug}/volumes/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title: newTitle }) });
@@ -175,19 +198,24 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
                   />
                 ))}
                 {/* Chapters without volume */}
-                {chapters.filter(c => !c.volumeId).length > 0 && (
+                    {chapters.filter(c => !c.volumeId).length > 0 && (
                   <div className="mt-4 space-y-2">
-                    {chapters.filter(c => !c.volumeId).map(c => (
-                      <ChapterCard
-                        key={c.id}
-                        slug={slug}
-                        chapter={c}
-                        standalone
-                        canManage={canManage}
-                        onEditChapter={(id) => { const ch = chapters.find(x => x.id === id); if (!ch) return; router.push(`/library/books/${slug}/${slugify(ch.title)}/edit-chapter`); }}
-                        onDeleteChapter={(id) => { const ch = chapters.find(x => x.id === id) || null; setChapterToDelete(ch); }}
-                      />
-                    ))}
+                    {chapters.filter(c => !c.volumeId).map((c: ChapterDto) => {
+                      const s = slugify(c.title);
+                      const v = chapterViewsBySlug[s] ?? null;
+                      return (
+                        <ChapterCard
+                          key={c.id}
+                          slug={slug}
+                          chapter={c}
+                          standalone
+                          canManage={canManage}
+                          initialViews={v}
+                          onEditChapter={(id) => { const ch = chapters.find(x => x.id === id); if (!ch) return; router.push(`/library/books/${slug}/${slugify(ch.title)}/edit-chapter`); }}
+                          onDeleteChapter={(id) => { const ch = chapters.find(x => x.id === id) || null; setChapterToDelete(ch); }}
+                        />
+                      );
+                    })}
                   </div>
                 )}
               </div>
