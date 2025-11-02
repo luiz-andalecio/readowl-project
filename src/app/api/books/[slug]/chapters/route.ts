@@ -9,18 +9,31 @@ async function findBookBySlug(slug: string) {
 	return prisma.book.findUnique({ where: { slug } });
 }
 
-export async function GET(_req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
+export async function GET(req: NextRequest, ctx: { params: Promise<{ slug: string }> }) {
 	const { slug } = await ctx.params;
 	const book = await findBookBySlug(slug);
 	if (!book) return NextResponse.json({ error: 'Livro não encontrado' }, { status: 404 });
-	// Lightweight listing: only fields needed on index; avoids transferring heavy HTML content
-	const chapters = await prisma.chapter.findMany({
-		where: { bookId: book.id },
-		orderBy: [{ title: 'asc' }],
-		select: { id: true, title: true, createdAt: true, volumeId: true },
-	});
+
+	const url = new URL(req.url);
+	const takeParam = parseInt(url.searchParams.get('take') || '50', 10);
+	const skipParam = parseInt(url.searchParams.get('skip') || '0', 10);
+	const take = Math.min(Math.max(takeParam, 1), 100); // 1..100
+	const skip = Math.max(skipParam, 0);
+
+	// Get total for pagination UI
+	const [total, chapters] = await Promise.all([
+		prisma.chapter.count({ where: { bookId: book.id } }),
+		prisma.chapter.findMany({
+			where: { bookId: book.id },
+			orderBy: [{ title: 'asc' }],
+			select: { id: true, title: true, createdAt: true, volumeId: true },
+			take,
+			skip,
+		})
+	]);
+
 	return NextResponse.json(
-		{ chapters },
+		{ chapters, total, page: { take, skip, hasMore: skip + take < total } },
 		{ headers: { 'Cache-Control': 'public, max-age=5, s-maxage=60' } }
 	);
 }

@@ -16,6 +16,7 @@ type Tab = 'chapters' | 'comments';
 
 type VolumeDto = { id: string; title: string };
 type ChapterDto = { id: string; title: string; content?: string; createdAt: string; volumeId: string | null };
+type PageInfo = { take: number; skip: number; hasMore: boolean };
 
 export default function BookTabs({ canManage: canManageProp }: { canManage?: boolean } = {}) {
   const { data: session } = useSession();
@@ -26,12 +27,20 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
   const [loading, setLoading] = React.useState(true);
   const [volumes, setVolumes] = React.useState<VolumeDto[]>([]);
   const [chapters, setChapters] = React.useState<ChapterDto[]>([]);
+  const [page, setPage] = React.useState<PageInfo>({ take: 50, skip: 0, hasMore: false });
   const [newVolumeTitle, setNewVolumeTitle] = React.useState('');
   const [chapterViewsBySlug, setChapterViewsBySlug] = React.useState<Record<string, number>>({});
   const [comments, setComments] = React.useState<CommentDto[]>([]);
   const [commentsCount, setCommentsCount] = React.useState(0);
   const canManage = typeof canManageProp === 'boolean' ? canManageProp : (!!session?.user && session.user.role === 'ADMIN');
   const router = useRouter();
+
+  // Ensure the book index view opens at the top on first load
+  React.useEffect(() => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'auto' });
+    }
+  }, []);
 
   // Modals state for destructive actions
   const [volumeToDelete, setVolumeToDelete] = React.useState<VolumeDto | null>(null);
@@ -44,13 +53,14 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
         setLoading(true);
         const [v, c, co] = await Promise.all([
           fetch(`/api/books/${slug}/volumes`).then(r => r.ok ? r.json() : Promise.reject(r)),
-          fetch(`/api/books/${slug}/chapters`).then(r => r.ok ? r.json() : Promise.reject(r)),
+          fetch(`/api/books/${slug}/chapters?take=${page.take}&skip=${page.skip}`).then(r => r.ok ? r.json() : Promise.reject(r)),
           fetch(`/api/books/${slug}/comments`).then(r => r.ok ? r.json() : Promise.reject(r)),
         ]);
         if (ignore) return;
         setVolumes((v.volumes || []).sort((a: VolumeDto, b: VolumeDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })));
         const list = (c.chapters || []).sort((a: ChapterDto, b: ChapterDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }));
         setChapters(list);
+  if (c.page) setPage(c.page as PageInfo);
         // Batch-fetch per-chapter views for owner/admin to avoid N calls
         if (canManage) {
           const slugs = list.map((x: ChapterDto) => slugify(x.title)).join(',');
@@ -69,19 +79,20 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
     }
     if (slug) load();
     return () => { ignore = true; };
-  }, [slug, canManage]);
+  }, [slug, canManage, page.take, page.skip]);
 
   async function refetchAll() {
     setLoading(true);
     try {
       const [v, c, co] = await Promise.all([
         fetch(`/api/books/${slug}/volumes`).then(r => r.ok ? r.json() : Promise.reject(r)),
-        fetch(`/api/books/${slug}/chapters`).then(r => r.ok ? r.json() : Promise.reject(r)),
+        fetch(`/api/books/${slug}/chapters?take=${page.take}&skip=${page.skip}`).then(r => r.ok ? r.json() : Promise.reject(r)),
         fetch(`/api/books/${slug}/comments`).then(r => r.ok ? r.json() : Promise.reject(r)),
       ]);
       setVolumes((v.volumes || []).sort((a: VolumeDto, b: VolumeDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' })));
       const list = (c.chapters || []).sort((a: ChapterDto, b: ChapterDto) => a.title.localeCompare(b.title, 'pt-BR', { sensitivity: 'base' }));
       setChapters(list);
+  if (c.page) setPage(c.page as PageInfo);
       if (canManage) {
         const slugs = list.map((x: ChapterDto) => slugify(x.title)).join(',');
         try {
@@ -98,6 +109,7 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
       setLoading(false);
     }
   }
+
   async function createVolume() {
     const title = newVolumeTitle.trim();
     if (!title) return;
@@ -108,7 +120,6 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
         body: JSON.stringify({ title }),
       });
       if (!res.ok) {
-        // Optionally, show a toast; for now, just return
         return;
       }
       const data = await res.json().catch(() => null);
@@ -121,10 +132,10 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
         setNewVolumeTitle('');
       }
     } catch {
-      // fallback: refetch
       await refetchAll();
     }
   }
+
   return (
     <div className=" bg-readowl-purple-dark/10 border-2 text-white border-readowl-purple shadow-md p-3">
       <div className="flex justify-center gap-3">
@@ -166,6 +177,7 @@ export default function BookTabs({ canManage: canManageProp }: { canManage?: boo
                   <VolumeCreateInput value={newVolumeTitle} onChange={setNewVolumeTitle} onSubmit={createVolume} />
                 </div>
               )}
+              {/* Pagination controls removed as requested */}
               {/* Volume sections */}
               <div className="space-y-3">
                 {volumes.map(v => (
