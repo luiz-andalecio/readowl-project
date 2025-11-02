@@ -13,6 +13,8 @@ export type NotificationType =
 export type Notification = {
   id: string;
   type: NotificationType;
+  // Prefer using slug for navigation when available
+  bookSlug?: string | null;
   bookCoverUrl?: string;
   bookTitle?: string;
   chapterTitle?: string | null;

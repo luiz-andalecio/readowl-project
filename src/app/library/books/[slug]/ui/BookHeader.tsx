@@ -31,7 +31,7 @@ const statusLabelMap: Record<BookStatus, string> = {
 
 export default function BookHeader({ book, mode, followersCount, ratingAvg, ratingCount, bookTotalViews }: Props) {
     const isTitleGenres = !mode || mode === 'title-genres';
-    const slug = slugify(book.title);
+    const slug = book.slug ?? slugify(book.title);
 
     return (
         <header className="text-white px-3">

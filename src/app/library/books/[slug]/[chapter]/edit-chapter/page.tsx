@@ -9,8 +9,7 @@ import EditChapterClient from '../../../../../client/chapter/EditChapterClient';
 interface PageProps { params: Promise<{ slug: string; chapter: string }> }
 
 async function getBySlug(slug: string) {
-  const books = await prisma.book.findMany();
-  return books.find(b => slugify(b.title) === slug) || null;
+  return prisma.book.findUnique({ where: { slug } });
 }
 
 export default async function EditChapterPage({ params }: PageProps) {

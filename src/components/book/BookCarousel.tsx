@@ -6,7 +6,7 @@ import { BookMarked, ChevronLeft, ChevronRight, Book } from "lucide-react";
 import { slugify } from "@/lib/slug";
 
 // Minimal data shape
-export interface CarouselBook { id: string; title: string; coverUrl: string | null }
+export interface CarouselBook { id: string; title: string; coverUrl: string | null; slug?: string }
 // Public API (kept stable)
 interface BookCarouselProps { books: CarouselBook[]; title: string; icon?: React.ReactNode; itemsPerView?: number; emptyMessage?: string; storageKey?: string }
 
@@ -310,7 +310,7 @@ export const BookCarousel: React.FC<BookCarouselProps> = ({
                             return (
                                 <Link
                                     key={`${b.id}-${i}`}
-                                    href={`/library/books/${slugify(b.title)}`}
+                                    href={`/library/books/${b.slug ?? slugify(b.title)}`}
                                     aria-label={b.title}
                                     onClick={() => {
                                         setPaused(true);

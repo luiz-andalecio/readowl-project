@@ -123,6 +123,7 @@ model Genre {
 // Book model
 model Book {
   id              String    @id @default(cuid())
+  slug            String?   @unique @db.VarChar(220)
   title           String    @db.VarChar(200)
   synopsis        String    @db.VarChar(2000)
   releaseFrequency String?  @db.VarChar(50)

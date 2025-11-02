@@ -18,17 +18,18 @@ export async function GET() {
       title: true,
       createdAt: true,
       bookId: true,
-      book: { select: { id: true, title: true, coverUrl: true, authorId: true, author: { select: { id: true, name: true } } } },
+      book: { select: { id: true, slug: true, title: true, coverUrl: true, authorId: true, author: { select: { id: true, name: true } } } },
     },
   });
 
   // Group by bookId preserving order: first occurrence is latest chapter
-  const seen = new Map<string, { bookId: string; bookTitle: string; bookCover?: string | null; authorName?: string | null; latestChapterId: string; latestChapterTitle: string; latestChapterCreatedAt: Date; extraCount: number; chapterSlug: string }>();
+  const seen = new Map<string, { bookId: string; bookSlug: string; bookTitle: string; bookCover?: string | null; authorName?: string | null; latestChapterId: string; latestChapterTitle: string; latestChapterCreatedAt: Date; extraCount: number; chapterSlug: string }>();
   for (const ch of recentChapters) {
     const b = ch.book;
     if (!seen.has(ch.bookId)) {
       seen.set(ch.bookId, {
         bookId: ch.bookId,
+        bookSlug: b.slug || slugify(b.title),
         bookTitle: b.title,
         bookCover: b.coverUrl ?? null,
         authorName: b.author?.name ?? null,
@@ -51,6 +52,7 @@ export async function GET() {
     .slice(0, 20)
     .map(i => ({
       bookId: i.bookId,
+      bookSlug: i.bookSlug,
       bookTitle: i.bookTitle,
       bookCover: i.bookCover,
       authorName: i.authorName,

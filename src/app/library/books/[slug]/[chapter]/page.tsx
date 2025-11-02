@@ -8,8 +8,7 @@ import ReadChapterClient from '../../../../client/chapter/ReadChapterClient';
 interface PageProps { params: Promise<{ slug: string; chapter: string }> }
 
 async function getBookBySlug(slug: string) {
-  const books = await prisma.book.findMany({ include: { author: true, genres: true } });
-  return books.find((b) => slugify(b.title) === slug) || null;
+  return prisma.book.findUnique({ where: { slug }, include: { author: true, genres: true } });
 }
 
 export default async function ReadChapterPage({ params }: PageProps) {

@@ -13,24 +13,81 @@ export async function GET(req: NextRequest) {
   const createdAtCursor = cursor ? new Date(cursor) : null;
 
   const where = { userId: session.user.id } as const;
-  const items = await prisma.notification.findMany({
-    where,
-    orderBy: { createdAt: "desc" },
-    take: limit + 1,
-    ...(createdAtCursor ? { cursor: { createdAt: createdAtCursor, id: "" as unknown as string }, skip: 1 } : {}),
-  }).catch(() => []);
+  type NotifSelected = {
+    id: string;
+    userId: string;
+    type: "BOOK_COMMENT" | "CHAPTER_COMMENT" | "COMMENT_REPLY" | "NEW_CHAPTER";
+    bookId: string | null;
+    chapterId: string | null;
+    commentId: string | null;
+    replyId: string | null;
+    createdAt: Date;
+    checked: boolean;
+    bookTitle: string | null;
+    bookCoverUrl: string | null;
+    chapterTitle: string | null;
+    authorName: string | null;
+    commenterName: string | null;
+    commentContent: string | null;
+    replyContent: string | null;
+    originalComment: string | null;
+    chapterSnippet: string | null;
+    book: { slug: string | null } | null;
+  };
+  const baseSelect = {
+    id: true,
+    userId: true,
+    type: true,
+    bookId: true,
+    chapterId: true,
+    commentId: true,
+    replyId: true,
+    createdAt: true,
+    checked: true,
+    bookTitle: true,
+    bookCoverUrl: true,
+    chapterTitle: true,
+    authorName: true,
+    commenterName: true,
+    commentContent: true,
+    replyContent: true,
+    originalComment: true,
+    chapterSnippet: true,
+    book: { select: { slug: true } },
+  } as const;
+
+  const items: NotifSelected[] = await prisma.notification
+    .findMany({
+      where,
+      select: baseSelect,
+      orderBy: { createdAt: "desc" },
+      take: limit + 1,
+      ...(createdAtCursor
+        ? { cursor: { createdAt: createdAtCursor, id: "" as unknown as string }, skip: 1 }
+        : {}),
+    })
+    .catch(() => [] as NotifSelected[]);
 
   // Fallback pagination without compound cursor (id not known): keyset via timestamp only
-  const list = Array.isArray(items) && items.length > 0 ? items : await prisma.notification.findMany({
-    where: createdAtCursor ? { ...where, createdAt: { lt: createdAtCursor } } : where,
-    orderBy: { createdAt: "desc" },
-    take: limit + 1,
-  });
+  const list =
+    Array.isArray(items) && items.length > 0
+      ? items
+      : await prisma.notification.findMany({
+          where: createdAtCursor ? { ...where, createdAt: { lt: createdAtCursor } } : where,
+          select: baseSelect,
+          orderBy: { createdAt: "desc" },
+          take: limit + 1,
+        }) as unknown as NotifSelected[];
 
   const hasMore = list.length > limit;
   const pageItems = hasMore ? list.slice(0, limit) : list;
   const nextCursor = hasMore ? pageItems[pageItems.length - 1]?.createdAt?.toISOString?.() : null;
-  return NextResponse.json({ items: pageItems, nextCursor });
+  // Map to flatten relation and expose bookSlug
+  const mapped = pageItems.map((n) => {
+    const { book, ...rest } = n;
+    return { ...rest, bookSlug: book?.slug } as Omit<NotifSelected, "book"> & { bookSlug?: string | null };
+  });
+  return NextResponse.json({ items: mapped, nextCursor });
 }
 
 // PATCH /api/notifications  body: { ids?: string[]; allSelected?: boolean; checked: boolean }

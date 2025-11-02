@@ -6,6 +6,7 @@ import { slugify } from '@/lib/slug';
 
 type Item = {
   bookId: string;
+  bookSlug: string;
   bookTitle: string;
   bookCover?: string | null;
   authorName?: string | null;
@@ -46,7 +47,7 @@ export default function LatestReleasesTable(): React.ReactElement {
             <div className="p-4 text-sm text-gray-500">Nenhum capítulo recente encontrado.</div>
           ) : (
             items.map((it: Item) => {
-              const bookSlug = it.bookTitle ? slugify(it.bookTitle) : it.bookId;
+              const bookSlug = it.bookSlug || (it.bookTitle ? slugify(it.bookTitle) : it.bookId);
               return (
                 <article key={it.bookId} className="p-3 flex gap-4 items-start hover:bg-readowl-purple-dark/50 transition-transform duration-300 ease-out rounded-sm">
                   <Link href={`/library/books/${bookSlug}`} className="flex-shrink-0">

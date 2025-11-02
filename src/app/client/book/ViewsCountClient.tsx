@@ -3,6 +3,8 @@ import React from 'react';
 
 export default function ViewsCountClient({ slug, initialCount }: { slug: string; initialCount?: number }) {
   const [count, setCount] = React.useState<number | null>(typeof initialCount === 'number' ? initialCount : null);
+  // Keep a stable ref for initial count to avoid effect dependency warnings
+  const initialRef = React.useRef<number | undefined>(initialCount);
   React.useEffect(() => {
     let ignore = false;
     (async () => {
@@ -16,8 +18,7 @@ export default function ViewsCountClient({ slug, initialCount }: { slug: string;
           setCount(Number(data?.count || 0));
           // Dev perf log
           if (process.env.NODE_ENV !== 'production') {
-            // eslint-disable-next-line no-console
-            console.log(`[ViewsCountClient] Fetched book views for ${slug} in ${(t1 - t0).toFixed(1)}ms`, { initialCount, apiCount: data?.count });
+            console.log(`[ViewsCountClient] Fetched book views for ${slug} in ${(t1 - t0).toFixed(1)}ms`, { initialCount: initialRef.current, apiCount: data?.count });
           }
         }
       } catch {}

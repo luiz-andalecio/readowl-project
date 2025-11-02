@@ -14,18 +14,20 @@ export default async function Library() {
     if (!session?.user) redirect("/login?callbackUrl=/library");
 
     // Load books authored by current user
-    const myBooks = await prisma.book.findMany({
+    const myBooksRaw = await prisma.book.findMany({
         where: { authorId: session.user.id },
         orderBy: { createdAt: 'asc' }, // oldest first per requirement
-        select: { id: true, title: true, coverUrl: true }
+        select: { id: true, slug: true, title: true, coverUrl: true }
     });
+    const myBooks = myBooksRaw.map(b => ({ ...b, slug: b.slug ?? undefined }));
 
     // Load books followed by current user
-    const followed = await prisma.book.findMany({
+    const followedRaw = await prisma.book.findMany({
         where: { followers: { some: { userId: session.user.id } } },
         orderBy: { updatedAt: 'desc' },
-        select: { id: true, title: true, coverUrl: true },
+        select: { id: true, slug: true, title: true, coverUrl: true },
     });
+    const followed = followedRaw.map(b => ({ ...b, slug: b.slug ?? undefined }));
 
     return (
         <>

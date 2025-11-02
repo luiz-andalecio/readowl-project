@@ -30,7 +30,7 @@ export default function BookActions({ book, className }: Props) {
 
     // Fetch initial follow status
     React.useEffect(() => {
-        const slug = slugify(book.title);
+        const slug = book.slug ?? slugify(book.title);
         fetch(`/api/books/${slug}/follow`)
             .then((r) => r.ok ? r.json() : Promise.reject(r))
             .then((data: { isFollowing: boolean }) => {
@@ -39,11 +39,11 @@ export default function BookActions({ book, className }: Props) {
             .catch(() => {
                 // ignore errors silently for public view
             });
-    }, [book.title]);
+    }, [book.slug, book.title]);
 
     // Prefetch first chapter slug to decide whether to show the Start button
     React.useEffect(() => {
-        const slug = slugify(book.title);
+        const slug = book.slug ?? slugify(book.title);
         let aborted = false;
         fetch(`/api/books/${slug}/chapters/first`, { cache: 'no-store' })
             .then(async (r) => {
@@ -59,10 +59,10 @@ export default function BookActions({ book, className }: Props) {
             })
             .catch(() => { if (!aborted) setFirstChapterSlug(null); });
         return () => { aborted = true; };
-    }, [book.title]);
+    }, [book.slug, book.title]);
 
     async function toggleFollow() {
-        const slug = slugify(book.title);
+    const slug = book.slug ?? slugify(book.title);
         if (loadingFollow) return;
         setLoadingFollow(true);
         const prevFollowing = following;
@@ -143,14 +143,14 @@ export default function BookActions({ book, className }: Props) {
                         className="w-full justify-center items-center"
                         icon={<Pencil size={20} />}
                         variant="primary"
-                        onClick={() => router.push(`/library/books/${slugify(book.title)}/edit`)}
+                        onClick={() => router.push(`/library/books/${book.slug ?? slugify(book.title)}/edit`)}
                     >
                         Editar obra
                     </ButtonWithIcon>
                     <ButtonWithIcon
                         className="w-full justify-center items-center"
                         icon={<FilePlus2 size={20} />}
-                        onClick={() => router.push(`/library/books/${slugify(book.title)}/post-chapter`)}
+                        onClick={() => router.push(`/library/books/${book.slug ?? slugify(book.title)}/post-chapter`)}
                     >
                         Adicionar capítulo
                     </ButtonWithIcon>

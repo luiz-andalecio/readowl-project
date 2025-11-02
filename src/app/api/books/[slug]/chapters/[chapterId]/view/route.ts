@@ -8,8 +8,7 @@ import { acquireOnce } from '@/lib/dedupeCache';
 import { rateLimit, rateLimitHeaders } from '@/lib/rateLimitRedis';
 
 async function findBookAndChapter(slug: string, chapterSlug: string) {
-  const books = await prisma.book.findMany({ select: { id: true, title: true, authorId: true } });
-  const book = books.find((b) => slugify(b.title) === slug) || null;
+  const book = await prisma.book.findUnique({ where: { slug }, select: { id: true, authorId: true } });
   if (!book) return { book: null, chapter: null } as const;
   const chapters = await prisma.chapter.findMany({ where: { bookId: book.id }, select: { id: true, title: true, bookId: true } });
   const chapter = chapters.find((c) => slugify(c.title) === chapterSlug) || null;

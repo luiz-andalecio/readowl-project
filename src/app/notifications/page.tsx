@@ -13,6 +13,7 @@ import { slugify } from "@/lib/slug";
 type RawNotification = {
     id: string;
     type?: string; // BOOK_COMMENT | CHAPTER_COMMENT | COMMENT_REPLY | NEW_CHAPTER
+    bookSlug?: string | null;
     bookCoverUrl?: string;
     bookTitle?: string;
     chapterTitle?: string;
@@ -35,6 +36,7 @@ async function fetchNotifications(cursor?: string, limit = 10): Promise<{ items:
     const items: Notification[] = arr.map((n) => ({
         id: n.id,
         type: n.type as Notification["type"],
+        bookSlug: n.bookSlug ?? null,
         bookCoverUrl: n.bookCoverUrl || "",
         bookTitle: n.bookTitle || "",
         chapterTitle: n.chapterTitle,
@@ -155,17 +157,20 @@ export default function Notifications() {
         fetch(`/api/notifications/${n.id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ checked: true }) }).catch(() => {});
         // BOOK_COMMENT -> livro na aba de comentários
         if (n.type === "BOOK_COMMENT") {
-            if (n.bookTitle) router.push(`/library/books/${slugify(n.bookTitle)}?tab=comments`);
+            if (n.bookSlug) router.push(`/library/books/${n.bookSlug}?tab=comments`);
+            else if (n.bookTitle) router.push(`/library/books/${slugify(n.bookTitle)}?tab=comments`);
             return;
         }
         // CHAPTER_COMMENT -> capítulo comentado (na mesma página o CommentsList é exibido)
         if (n.type === "CHAPTER_COMMENT") {
-            if (n.bookTitle && n.chapterTitle) router.push(`/library/books/${slugify(n.bookTitle)}/${slugify(n.chapterTitle)}?tab=comments`);
+            if (n.bookSlug && n.chapterTitle) router.push(`/library/books/${n.bookSlug}/${slugify(n.chapterTitle)}?tab=comments`);
+            else if (n.bookTitle && n.chapterTitle) router.push(`/library/books/${slugify(n.bookTitle)}/${slugify(n.chapterTitle)}?tab=comments`);
             return;
         }
         // NEW_CHAPTER -> vai direto para o capítulo lançado
         if (n.type === "NEW_CHAPTER") {
-            if (n.bookTitle && n.chapterTitle) router.push(`/library/books/${slugify(n.bookTitle)}/${slugify(n.chapterTitle)}`);
+            if (n.bookSlug && n.chapterTitle) router.push(`/library/books/${n.bookSlug}/${slugify(n.chapterTitle)}`);
+            else if (n.bookTitle && n.chapterTitle) router.push(`/library/books/${slugify(n.bookTitle)}/${slugify(n.chapterTitle)}`);
             return;
         }
     }

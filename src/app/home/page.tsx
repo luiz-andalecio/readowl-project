@@ -14,7 +14,6 @@ import {
     Medal,
     Eye,
     MessageSquare,
-    Users,
     Wand2,
 } from "lucide-react";
 
@@ -31,7 +30,7 @@ export default async function Home() {
     const isAdmin = session.user?.role === AppRole.ADMIN;
 
         // Helper to map to BookCarousel shape
-        const toCarousel = (b: { id: string; title: string; coverUrl: string | null }): CarouselBook => ({ id: b.id, title: b.title, coverUrl: b.coverUrl });
+    const toCarousel = (b: { id: string; slug?: string | null; title: string; coverUrl: string | null }): CarouselBook => ({ id: b.id, title: b.title, coverUrl: b.coverUrl, slug: b.slug ?? undefined });
 
         const LIMIT = 16; // max items per highlight
 
@@ -46,7 +45,7 @@ export default async function Home() {
           },
           orderBy: { createdAt: "desc" },
           take: LIMIT,
-          select: { id: true, title: true, coverUrl: true },
+          select: { id: true, slug: true, title: true, coverUrl: true },
         });
         const novidades = novidadesRaw.map(toCarousel);
 
@@ -117,7 +116,7 @@ export default async function Home() {
         }).sort((a, b) => b.score - a.score).slice(0, LIMIT);
             const trendingBooksRaw = await prisma.book.findMany({
             where: { id: { in: trendingScores.map(s => s.bookId) } },
-            select: { id: true, title: true, coverUrl: true },
+            select: { id: true, slug: true, title: true, coverUrl: true },
         });
         // Preserve order by score
             const trendingMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(trendingBooksRaw.map(b => [b.id, b]));
@@ -131,7 +130,7 @@ export default async function Home() {
                     .map(r => ({ bookId: r.bookId, WR: Number(r.ratings) * r.avg }))
                     .sort((a, b) => b.WR - a.WR)
                     .slice(0, LIMIT);
-        const topRatedRaw = await prisma.book.findMany({ where: { id: { in: byWeighted.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
+    const topRatedRaw = await prisma.book.findMany({ where: { id: { in: byWeighted.map(x => x.bookId) } }, select: { id: true, slug: true, title: true, coverUrl: true } });
             const topRatedMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(topRatedRaw.map(b => [b.id, b]));
             const maisAvaliados = byWeighted
                 .map(x => topRatedMap.get(x.bookId))
@@ -145,7 +144,7 @@ export default async function Home() {
             WHERE v."createdAt" >= ${cutoff}
             GROUP BY c."bookId" ORDER BY cnt DESC LIMIT ${LIMIT};
         `;
-        const mostViewedRaw = await prisma.book.findMany({ where: { id: { in: viewsAll.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
+    const mostViewedRaw = await prisma.book.findMany({ where: { id: { in: viewsAll.map(x => x.bookId) } }, select: { id: true, slug: true, title: true, coverUrl: true } });
             const mvMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(mostViewedRaw.map(b => [b.id, b]));
             const maisVisualizados = viewsAll
                 .map(x => mvMap.get(x.bookId))
@@ -162,29 +161,29 @@ export default async function Home() {
                     ORDER BY cnt DESC
                     LIMIT ${LIMIT};
                 `;
-        const mostCommentedRaw = await prisma.book.findMany({ where: { id: { in: commentsAll.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
+    const mostCommentedRaw = await prisma.book.findMany({ where: { id: { in: commentsAll.map(x => x.bookId) } }, select: { id: true, slug: true, title: true, coverUrl: true } });
             const mcMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(mostCommentedRaw.map(b => [b.id, b]));
             const maisComentados = commentsAll
                 .map(x => mcMap.get(x.bookId))
                 .filter((b): b is { id: string; title: string; coverUrl: string | null } => Boolean(b))
                 .map(b => toCarousel(b!));
 
-        // Mais seguidos (all-time)
-        const followsAll = await prisma.$queryRaw<Array<{ bookId: string; cnt: bigint }>>`
-            SELECT "bookId", COUNT(*)::bigint as cnt FROM "BookFollow" GROUP BY "bookId" ORDER BY cnt DESC LIMIT ${LIMIT};
-        `;
-        const mostFollowedRaw = await prisma.book.findMany({ where: { id: { in: followsAll.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
-            const mfMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(mostFollowedRaw.map(b => [b.id, b]));
-            const maisSeguidos = followsAll
-                .map(x => mfMap.get(x.bookId))
-                .filter((b): b is { id: string; title: string; coverUrl: string | null } => Boolean(b))
-                .map(b => toCarousel(b!));
+                // Mais seguidos (all-time) removed from UI for now; keep query commented for future use
+        // const followsAll = await prisma.$queryRaw<Array<{ bookId: string; cnt: bigint }>>`
+        //     SELECT "bookId", COUNT(*)::bigint as cnt FROM "BookFollow" GROUP BY "bookId" ORDER BY cnt DESC LIMIT ${LIMIT};
+        // `;
+        // const mostFollowedRaw = await prisma.book.findMany({ where: { id: { in: followsAll.map(x => x.bookId) } }, select: { id: true, slug: true, title: true, coverUrl: true } });
+        // const mfMap = new Map<string, { id: string; slug?: string | null; title: string; coverUrl: string | null }>(mostFollowedRaw.map(b => [b.id, b]));
+        // const maisSeguidos = followsAll
+        //     .map(x => mfMap.get(x.bookId))
+        //     .filter((b): b is { id: string; slug?: string | null; title: string; coverUrl: string | null } => Boolean(b))
+        //     .map(b => toCarousel(b!));
 
         // Quem sabe você goste: aleatórios
         const randomIds = await prisma.$queryRaw<Array<{ id: string }>>`
             SELECT id FROM "Book" ORDER BY random() LIMIT ${LIMIT};
         `;
-        const randomRaw = await prisma.book.findMany({ where: { id: { in: randomIds.map(x => x.id) } }, select: { id: true, title: true, coverUrl: true } });
+    const randomRaw = await prisma.book.findMany({ where: { id: { in: randomIds.map(x => x.id) } }, select: { id: true, slug: true, title: true, coverUrl: true } });
         // Shuffle to ensure random order on every request
         const shuffled = [...randomRaw].sort(() => Math.random() - 0.5);
         const quemSabe = shuffled.map(toCarousel);
