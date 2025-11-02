@@ -51,42 +51,64 @@ export default async function Home() {
         const novidades = novidadesRaw.map(toCarousel);
 
         // Em destaque: normalize metrics, exclude author interactions, apply truncation
-        const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
-        const viewsAgg = await prisma.$queryRaw<Array<{ bookId: string; views: bigint }>>`
-          SELECT c."bookId" as "bookId", COUNT(*)::bigint as views
-          FROM "ChapterView" v
-          JOIN "Chapter" c ON v."chapterId" = c."id"
-          WHERE v."createdAt" >= ${cutoff}
-          GROUP BY c."bookId";
-        `;
-        const ratingsAgg = await prisma.$queryRaw<Array<{ bookId: string; ratings: bigint, avg: number }>>`
-          SELECT "bookId", COUNT(*)::bigint as ratings, AVG("score")::float as avg
-          FROM "BookRating"
-          WHERE "createdAt" >= ${cutoff}
-          GROUP BY "bookId";
-        `;
-        const commentsAgg = await prisma.$queryRaw<Array<{ bookId: string; comments: bigint }>>`
-          SELECT "bookId", COUNT(*)::bigint as comments
-          FROM "Comment"
-          WHERE "createdAt" >= ${cutoff}
-          GROUP BY "bookId";
-        `;
-        // Normalize and truncate metrics
-        const normalize = (value: number, min: number, max: number) => (max > min ? (value - min) / (max - min) : 0);
-        const truncate = (values: number[], percentile: number) => {
-          const sorted = [...values].sort((a, b) => a - b);
-          const index = Math.floor((percentile / 100) * sorted.length);
-          return sorted[index] || 0;
-        };
-        const viewValues = viewsAgg.map(v => Number(v.views));
-        const ratingValues = ratingsAgg.map(r => Number(r.ratings) * r.avg);
-        const commentValues = commentsAgg.map(c => Number(c.comments));
-        const viewMax = truncate(viewValues, 98);
-        const ratingMax = truncate(ratingValues, 95);
-        const commentMax = truncate(commentValues, 95);
-        const vMap = new Map(viewsAgg.map(v => [v.bookId, normalize(Number(v.views), 0, viewMax)]));
-        const rMap = new Map(ratingsAgg.map(r => [r.bookId, normalize(Number(r.ratings) * r.avg, 0, ratingMax)]));
-        const cMap = new Map(commentsAgg.map(c => [c.bookId, normalize(Number(c.comments), 0, commentMax)]));
+                const cutoff = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000);
+                // Views: unique users in last 14 days per book
+                const viewsAgg = await prisma.$queryRaw<Array<{ bookId: string; views: bigint }>>`
+                    SELECT c."bookId" as "bookId", COUNT(DISTINCT v."userId")::bigint as views
+                    FROM "ChapterView" v
+                    JOIN "Chapter" c ON v."chapterId" = c."id"
+                    WHERE v."createdAt" >= ${cutoff}
+                    GROUP BY c."bookId";
+                `;
+                // Ratings: last 14 days, exclude ratings by the book author
+                const ratingsAgg = await prisma.$queryRaw<Array<{ bookId: string; ratings: bigint; avg: number }>>`
+                    SELECT br."bookId" as "bookId", COUNT(*)::bigint as ratings, AVG(br."score")::float as avg
+                    FROM "BookRating" br
+                    JOIN "Book" b ON b."id" = br."bookId"
+                    WHERE br."createdAt" >= ${cutoff} AND br."userId" <> b."authorId"
+                    GROUP BY br."bookId";
+                `;
+                // Comments: last 14 days, exclude comments by the book author
+                const commentsAgg = await prisma.$queryRaw<Array<{ bookId: string; comments: bigint }>>`
+                    SELECT c."bookId" as "bookId", COUNT(*)::bigint as comments
+                    FROM "Comment" c
+                    JOIN "Book" b ON b."id" = c."bookId"
+                    WHERE c."createdAt" >= ${cutoff} AND c."userId" <> b."authorId"
+                    GROUP BY c."bookId";
+                `;
+                // Normalize and truncate metrics per spec
+                const normalize = (value: number, min: number, max: number) => (max > min ? (value - min) / (max - min) : 0);
+                const percentile = (values: number[], p: number) => {
+                    if (values.length === 0) return 0;
+                    const sorted = [...values].sort((a, b) => a - b);
+                    const idx = Math.floor((p / 100) * (sorted.length - 1));
+                    return sorted[Math.max(0, Math.min(sorted.length - 1, idx))];
+                };
+                const viewRaw = viewsAgg.map(v => Number(v.views));
+                const ratingRaw = ratingsAgg.map(r => Number(r.ratings) * r.avg);
+                const commentRaw = commentsAgg.map(c => Number(c.comments));
+                const viewCap = percentile(viewRaw, 98);
+                const ratingCap = percentile(ratingRaw, 95);
+                const commentCap = percentile(commentRaw, 95);
+                const viewMin = viewRaw.length ? Math.min(...viewRaw) : 0;
+                const ratingMin = ratingRaw.length ? Math.min(...ratingRaw) : 0;
+                const commentMin = commentRaw.length ? Math.min(...commentRaw) : 0;
+
+                const vMap = new Map<string, number>();
+                for (const v of viewsAgg) {
+                    const raw = Math.min(Number(v.views), viewCap || Number(v.views));
+                    vMap.set(v.bookId, normalize(raw, viewMin, viewCap || raw));
+                }
+                const rMap = new Map<string, number>();
+                for (const r of ratingsAgg) {
+                    const raw = Math.min(Number(r.ratings) * r.avg, ratingCap || Number(r.ratings) * r.avg);
+                    rMap.set(r.bookId, normalize(raw, ratingMin, ratingCap || raw));
+                }
+                const cMap = new Map<string, number>();
+                for (const c of commentsAgg) {
+                    const raw = Math.min(Number(c.comments), commentCap || Number(c.comments));
+                    cMap.set(c.bookId, normalize(raw, commentMin, commentCap || raw));
+                }
         const candidateIds = new Set([...vMap.keys(), ...rMap.keys(), ...cMap.keys()]);
         const weights = { views: 0.2, ratings: 0.45, comments: 0.35 };
         const trendingScores = Array.from(candidateIds).map(id => {
@@ -104,10 +126,11 @@ export default async function Home() {
                 .filter((b): b is { id: string; title: string; coverUrl: string | null } => Boolean(b))
                 .map(b => toCarousel(b!));
 
-        // Mais avaliados: quantidade_de_avaliações × média_das_notas
-        const byWeighted = ratingsAgg.map(r => ({ bookId: r.bookId, WR: Number(r.ratings) * r.avg }))
-          .sort((a, b) => b.WR - a.WR)
-          .slice(0, LIMIT);
+                // Mais avaliados (últimos 14 dias, sem autor): quantidade_de_avaliações × média_das_notas
+                const byWeighted = ratingsAgg
+                    .map(r => ({ bookId: r.bookId, WR: Number(r.ratings) * r.avg }))
+                    .sort((a, b) => b.WR - a.WR)
+                    .slice(0, LIMIT);
         const topRatedRaw = await prisma.book.findMany({ where: { id: { in: byWeighted.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
             const topRatedMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(topRatedRaw.map(b => [b.id, b]));
             const maisAvaliados = byWeighted
@@ -115,10 +138,11 @@ export default async function Home() {
                 .filter((b): b is { id: string; title: string; coverUrl: string | null } => Boolean(b))
                 .map(b => toCarousel(b!));
 
-        // Mais visualizados (all-time)
+        // Mais visualizados (últimos 14 dias, visualizações únicas)
         const viewsAll = await prisma.$queryRaw<Array<{ bookId: string; cnt: bigint }>>`
-            SELECT c."bookId" as "bookId", COUNT(*)::bigint as cnt
+            SELECT c."bookId" as "bookId", COUNT(DISTINCT v."userId")::bigint as cnt
             FROM "ChapterView" v JOIN "Chapter" c ON v."chapterId" = c."id"
+            WHERE v."createdAt" >= ${cutoff}
             GROUP BY c."bookId" ORDER BY cnt DESC LIMIT ${LIMIT};
         `;
         const mostViewedRaw = await prisma.book.findMany({ where: { id: { in: viewsAll.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
@@ -128,14 +152,16 @@ export default async function Home() {
                 .filter((b): b is { id: string; title: string; coverUrl: string | null } => Boolean(b))
                 .map(b => toCarousel(b!));
 
-        // Mais comentados: exclude author comments
-        const commentsAll = await prisma.$queryRaw<Array<{ bookId: string; cnt: bigint }>>`
-          SELECT "bookId", COUNT(*)::bigint as cnt
-          FROM "Comment"
-          GROUP BY "bookId"
-          ORDER BY cnt DESC
-          LIMIT ${LIMIT};
-        `;
+                // Mais comentados (últimos 14 dias, exclui autor)
+                const commentsAll = await prisma.$queryRaw<Array<{ bookId: string; cnt: bigint }>>`
+                    SELECT c."bookId" as "bookId", COUNT(*)::bigint as cnt
+                    FROM "Comment" c
+                    JOIN "Book" b ON b."id" = c."bookId"
+                    WHERE c."createdAt" >= ${cutoff} AND c."userId" <> b."authorId"
+                    GROUP BY c."bookId"
+                    ORDER BY cnt DESC
+                    LIMIT ${LIMIT};
+                `;
         const mostCommentedRaw = await prisma.book.findMany({ where: { id: { in: commentsAll.map(x => x.bookId) } }, select: { id: true, title: true, coverUrl: true } });
             const mcMap = new Map<string, { id: string; title: string; coverUrl: string | null }>(mostCommentedRaw.map(b => [b.id, b]));
             const maisComentados = commentsAll
@@ -189,9 +215,9 @@ export default async function Home() {
                 <div className="w-full max-w-6xl mx-auto px-3 sm:px-4">
                     <BookCarousel title="Mais comentados!" icon={<MessageSquare size={18} />} books={maisComentados} itemsPerView={6} />
                 </div>
-                <div className="w-full max-w-6xl mx-auto px-3 sm:px-4">
+                {/* <div className="w-full max-w-6xl mx-auto px-3 sm:px-4">
                     <BookCarousel title="Mais seguidos!" icon={<Users size={18} />} books={maisSeguidos} itemsPerView={6} />
-                </div>
+                </div> */}
                 <div className="w-full max-w-6xl mx-auto px-3 sm:px-4 pb-8">
                     <BookCarousel title="Quem sabe você goste!" icon={<Wand2 size={18} />} books={quemSabe} itemsPerView={6} />
                 </div>
