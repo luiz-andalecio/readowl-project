@@ -261,7 +261,11 @@ export const BookCarousel: React.FC<BookCarouselProps> = ({
 
     const clamp3: React.CSSProperties = { display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical", overflow: "hidden" };
 
-    const carouselId = useMemo(() => `carousel-${Math.random().toString(36).slice(2, 8)}`, []);
+        // Use a deterministic id for SSR hydration: based on title/storageKey
+        const carouselId = useMemo(() => {
+            const base = (storageKey || title || '').replace(/\W+/g, '');
+            return `carousel-${base}`;
+        }, [storageKey, title]);
 
     return (
         <section ref={sectionRef} tabIndex={0} aria-roledescription="carousel" aria-label={title} className="mt-8 w-full">
