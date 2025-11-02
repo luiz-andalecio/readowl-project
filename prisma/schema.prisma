@@ -129,6 +129,11 @@ model Book {
   coverUrl        String?
   status          Status    @default(ONGOING)
   views           Int       @default(0)
+  // Aggregates for performance
+  totalViews      Int       @default(0)
+  ratingSum       Int       @default(0)   // sum of scores (1..5)
+  ratingCount     Int       @default(0)   // number of ratings
+  ratingAvg       Float     @default(0)   // denormalized average for quick reads
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 
@@ -256,6 +261,8 @@ model Chapter {
   order     Int       @default(0)
   bookId    String
   volumeId  String?
+  // Aggregate for performance
+  totalViews Int      @default(0)
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
 

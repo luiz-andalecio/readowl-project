@@ -45,6 +45,11 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ slug: stri
   if (!ok) return NextResponse.json({ skipped: 'dedupe' }, { status: 202 });
 
   // Insert view
-  await prisma.chapterView.create({ data: { chapterId: chapter.id, userId: session.user.id } });
-  return NextResponse.json({ ok: true });
+  await prisma.$transaction(async (tx) => {
+    await tx.chapterView.create({ data: { chapterId: chapter.id, userId: session.user.id } });
+    // Increment aggregates on chapter and book
+    await tx.chapter.update({ where: { id: chapter.id }, data: { totalViews: { increment: 1 } } });
+    await tx.book.update({ where: { id: chapter.bookId }, data: { totalViews: { increment: 1 } } });
+  });
+  return NextResponse.json({ ok: true, aggregated: true });
 }

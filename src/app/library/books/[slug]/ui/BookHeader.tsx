@@ -11,6 +11,8 @@ type Props = {
     followersCount?: number;
     ratingAvg?: number | null;
     ratingCount?: number;
+    // New: pass preloaded totalViews to render instantly while client fetch revalidates
+    bookTotalViews?: number;
 };
 
 const ICON_SIZE = 18;
@@ -27,7 +29,7 @@ const statusLabelMap: Record<BookStatus, string> = {
     PAUSED: 'Pausado',
 };
 
-export default function BookHeader({ book, mode, followersCount, ratingAvg, ratingCount }: Props) {
+export default function BookHeader({ book, mode, followersCount, ratingAvg, ratingCount, bookTotalViews }: Props) {
     const isTitleGenres = !mode || mode === 'title-genres';
     const slug = slugify(book.title);
 
@@ -59,37 +61,39 @@ export default function BookHeader({ book, mode, followersCount, ratingAvg, rati
                         <div className="flex items-center">
                             <IconWrap><Eye size={ICON_SIZE} /></IconWrap>
                             <dt className="sr-only">Visualizações</dt>
-                            <dd><ViewsCountClient slug={slug} initialCount={undefined} /></dd>
+                            <dd><ViewsCountClient slug={slug} initialCount={typeof bookTotalViews === 'number' ? bookTotalViews : undefined} /></dd>
                         </div>
                         <div className="flex items-center">
                             <IconWrap><Bookmark size={ICON_SIZE} /></IconWrap>
                             <dt className="sr-only">Salvos</dt>
-                                                        <dd>
-                                                                {typeof followersCount === 'number'
-                                                                    ? <FollowersCountClient slug={slug} initialCount={followersCount} />
-                                                                    : '0'}
-                                                        </dd>
+                            <dd>
+                                {typeof followersCount === 'number'
+                                    ? <FollowersCountClient slug={slug} initialCount={followersCount} />
+                                    : '0'}
+                            </dd>
                         </div>
                         <div className="flex items-center">
                             <IconWrap><Star size={ICON_SIZE} /></IconWrap>
                             <dt className="sr-only">Avaliações</dt>
                             <dd>
                                 {typeof ratingCount === 'number'
-                                  ? <RatingSummaryClient slug={slug} initialAvg={ratingAvg ?? null} initialCount={ratingCount} />
-                                  : '—'}
+                                    ? <RatingSummaryClient slug={slug} initialAvg={ratingAvg ?? null} initialCount={ratingCount} />
+                                    : '—'}
                             </dd>
                         </div>
-                        <div className="flex items-center">
-                            <IconWrap><CalendarDays size={ICON_SIZE} /></IconWrap>
-                            <dt className="sr-only">Frequência</dt>
-                            <dd>{book.releaseFrequency || '—'}</dd>
-                        </div>
+                        {book.releaseFrequency && (
+                            <div className="flex items-center">
+                                <IconWrap><CalendarDays size={ICON_SIZE} /></IconWrap>
+                                <dt className="sr-only">Frequência</dt>
+                                <dd>{book.releaseFrequency}</dd>
+                            </div>
+                        )}
                         <div className="flex items-center">
                             <IconWrap>
-                              {book.status === 'ONGOING' ? <Activity size={ICON_SIZE} />
-                                : book.status === 'COMPLETED' ? <CheckCheck size={ICON_SIZE} />
-                                : book.status === 'PAUSED' ? <PauseCircle size={ICON_SIZE} />
-                                : <Hourglass size={ICON_SIZE} />}
+                                {book.status === 'ONGOING' ? <Activity size={ICON_SIZE} />
+                                    : book.status === 'COMPLETED' ? <CheckCheck size={ICON_SIZE} />
+                                        : book.status === 'PAUSED' ? <PauseCircle size={ICON_SIZE} />
+                                            : <Hourglass size={ICON_SIZE} />}
                             </IconWrap>
                             <dt className="sr-only">Status</dt>
                             <dd>

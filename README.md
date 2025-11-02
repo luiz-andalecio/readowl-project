@@ -80,6 +80,16 @@ Note: In monorepo workspaces with multiple lockfiles, set `outputFileTracingRoot
 - Book: total views are public and displayed in the book header.
 - Views are recorded only for authenticated users; the author's own views are not counted; deduplication enforces at most one view per user per chapter every 2 minutes.
 
+### 🚀 Performance Improvements (2025-11)
+
+To reduce UI latency and DB load, denormalized aggregates were added to the schema and are updated in real time by API routes:
+
+- Book.totalViews — cumulative unique views across the book’s chapters
+- Book.ratingSum / Book.ratingCount / Book.ratingAvg — live rating aggregates
+- Chapter.totalViews — per-chapter view counter
+
+Endpoints that mutate these totals continue to apply bot filtering, rate limiting and deduplication.
+
 #### **Database**
 - **PostgreSQL**: Data storage.
 

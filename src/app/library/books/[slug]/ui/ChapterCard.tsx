@@ -86,7 +86,7 @@ export default function ChapterCard({ slug, chapter, standalone = false, canMana
       {canManage && (
         <div className="text-sm opacity-90 inline-flex items-center gap-1">
           <Eye size={16} />
-          <span>{views !== null ? views.toLocaleString('pt-BR') : '—'}</span>
+          <span>{views !== null ? views.toLocaleString('pt-BR') : '0'}</span>
         </div>
       )}
       <div className="text-sm opacity-90">{dateStr} · {timeStr}</div>

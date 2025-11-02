@@ -11,7 +11,7 @@ import { Eye, SunMedium, Moon, ArrowLeft, ArrowRight, BookText, Pencil, FilePlus
 
 type Payload = {
   book: { id: string; title: string; authorName?: string | null };
-  chapter: { id: string; title: string; content: string; createdAt: string | Date };
+  chapter: { id: string; title: string; content: string; createdAt: string | Date; totalViews?: number };
   prevSlug: string | null;
   nextSlug: string | null;
   volumeTitle: string | null;
@@ -75,21 +75,33 @@ export default function ReadChapterClient({ slug, chapterSlug, payload, canManag
     : 'prose max-w-4xl mx-auto font-ptserif';
 
   // Views: POST a view on mount (auth-only) and fetch count
-  const [views, setViews] = React.useState<number | null>(null);
+  const initialChapterViewsRef = React.useRef<number | null>(
+    typeof payload.chapter.totalViews === 'number' ? payload.chapter.totalViews : null
+  );
+  const [views, setViews] = React.useState<number | null>(initialChapterViewsRef.current);
   const [canSeeViews, setCanSeeViews] = React.useState<boolean>(true);
   React.useEffect(() => {
     let ignore = false;
     (async () => {
       try {
-        // Fire-and-forget view record; ignore errors
-        await fetch(`/api/books/${slug}/chapters/${chapterSlug}/view`, { method: 'POST' });
+  // Fire-and-forget view record; ignore errors
+        const pr = fetch(`/api/books/${slug}/chapters/${chapterSlug}/view`, { method: 'POST' });
+        pr.catch(() => {});
       } catch {}
       try {
+        const tGet0 = performance.now();
         const r = await fetch(`/api/books/${slug}/chapters/${chapterSlug}/views`, { cache: 'no-store' });
         if (r.status === 403) { if (!ignore) setCanSeeViews(false); return; }
         if (!r.ok) return;
         const data = await r.json();
-        if (!ignore) { setViews(Number(data?.count || 0)); setCanSeeViews(true); }
+        const tGet1 = performance.now();
+        if (!ignore) {
+          setViews(Number(data?.count || 0));
+          setCanSeeViews(true);
+          if (process.env.NODE_ENV !== 'production') {
+            console.log(`[ReadChapterClient] GET views for ${slug}/${chapterSlug} in ${(tGet1 - tGet0).toFixed(1)}ms`, { initial: initialChapterViewsRef.current, apiCount: data?.count });
+          }
+        }
       } catch {}
     })();
     return () => { ignore = true; };

@@ -77,8 +77,13 @@ export default async function BookPage({ params }: PageProps) {
               {/* Shared row for infos + buttons, stretched to match the cover height */}
               <div className="flex-1 grid grid-cols-1 md:grid-cols-2 gap-4 items-start">
                 <div className="min-h-full">
-                  <BookHeader book={book} mode="meta" followersCount={followersCount}
-                    ratingAvg={ratingAvg} ratingCount={ratingCount}
+                  <BookHeader
+                    book={book}
+                    mode="meta"
+                    followersCount={followersCount}
+                    ratingAvg={ratingAvg}
+                    ratingCount={ratingCount}
+                    bookTotalViews={book.totalViews}
                   />
                 </div>
                 <div className="flex min-h-full">

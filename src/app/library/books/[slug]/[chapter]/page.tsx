@@ -25,7 +25,7 @@ export default async function ReadChapterPage({ params }: PageProps) {
     prisma.volume.findMany({ where: { bookId: book.id }, select: { id: true, order: true } }),
     prisma.chapter.findMany({
       where: { bookId: book.id },
-      select: { id: true, title: true, content: true, createdAt: true, volumeId: true, order: true },
+      select: { id: true, title: true, content: true, createdAt: true, volumeId: true, order: true, totalViews: true },
     }),
   ]);
   const volOrder = new Map<string, number>();
@@ -70,7 +70,7 @@ export default async function ReadChapterPage({ params }: PageProps) {
   // DTO for client
   const payload = {
     book: { id: book.id, title: book.title, authorName: book.author?.name || 'Autor desconhecido' },
-    chapter: { id: current.id, title: current.title, content: current.content, createdAt: current.createdAt },
+    chapter: { id: current.id, title: current.title, content: current.content, createdAt: current.createdAt, totalViews: current.totalViews },
     prevSlug: prev ? slugify(prev.title) : null,
     nextSlug: next ? slugify(next.title) : null,
     volumeTitle,
