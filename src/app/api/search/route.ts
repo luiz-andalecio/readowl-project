@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import prisma from '@/lib/prisma';
 import type { Prisma, Status } from '@prisma/client';
+import { stripHtmlToText } from '@/lib/sanitize';
 
 type SortKey = 'relevance' | 'popularity' | 'rating' | 'newest' | 'oldest' | 'alpha';
 
@@ -83,6 +84,7 @@ export async function GET(req: NextRequest) {
       synopsis: true,
       coverUrl: true,
       views: true,
+      totalViews: true,
       ratingAvg: true,
       status: true,
       createdAt: true,
@@ -125,7 +127,11 @@ export async function GET(req: NextRequest) {
   }
 
   const hasMore = itemsRaw.length > take;
-  const items = hasMore ? itemsRaw.slice(0, take) : itemsRaw;
+  const itemsRawSliced = hasMore ? itemsRaw.slice(0, take) : itemsRaw;
+  const items = itemsRawSliced.map((b) => ({
+    ...b,
+    synopsis: b.synopsis ? stripHtmlToText(b.synopsis) : b.synopsis,
+  }));
   const nextCursor = hasMore ? items[items.length - 1]?.id : null;
 
   return NextResponse.json(

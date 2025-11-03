@@ -11,6 +11,7 @@ type ApiItem = {
   synopsis: string | null;
   coverUrl: string | null;
   views: number;
+  totalViews: number;
   ratingAvg: number;
   status: string;
   createdAt: string;
@@ -38,7 +39,7 @@ export default function SearchResults() {
     const load = async () => {
       setLoading(true);
       try {
-        const res = await fetch(`/api/search/books?q=${encodeURIComponent(query)}&take=20`, { cache: 'no-store' });
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&take=20`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: { items: ApiItem[]; page: { nextCursor: string | null; hasMore: boolean } } = await res.json();
         if (ignore) return;
@@ -48,7 +49,7 @@ export default function SearchResults() {
           title: b.title,
           synopsis: b.synopsis,
           coverUrl: b.coverUrl ?? undefined,
-          views: b.views,
+          views: b.totalViews ?? b.views,
           ratingAvg: b.ratingAvg,
           status: b.status as BookStatus,
           createdAt: b.createdAt,
@@ -74,7 +75,7 @@ export default function SearchResults() {
     if (!query || !cursor || loading) return;
     setLoading(true);
     try {
-      const res = await fetch(`/api/search/books?q=${encodeURIComponent(query)}&take=20&cursor=${encodeURIComponent(cursor)}`, { cache: 'no-store' });
+  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&take=20&cursor=${encodeURIComponent(cursor)}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: { items: ApiItem[]; page: { nextCursor: string | null; hasMore: boolean } } = await res.json();
       const mapped = data.items.map<BookListItem>((b) => ({
@@ -83,7 +84,7 @@ export default function SearchResults() {
         title: b.title,
         synopsis: b.synopsis,
         coverUrl: b.coverUrl ?? undefined,
-        views: b.views,
+        views: b.totalViews ?? b.views,
         ratingAvg: b.ratingAvg,
         status: b.status as BookStatus,
         createdAt: b.createdAt,

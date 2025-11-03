@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import { slugify } from '@/lib/slug';
 import { BookStatus } from '@/types/book';
-import { Star, Eye, Bookmark, User2, Tags, BookText, MessageSquareText } from 'lucide-react';
+import { stripHtmlToText } from '@/lib/sanitize';
+import { BookOpen, Star, Eye, Bookmark, User2, Tags, BookText, MessageSquareText as SquareText } from 'lucide-react';
 
 export type BookListItem = {
   id: string;
@@ -39,9 +40,10 @@ export function BookCard({ book }: { book: BookListItem }) {
   const rating = typeof book.ratingAvg === 'number' ? book.ratingAvg.toFixed(1) : '—';
   const author = book.author?.name || 'Autor desconhecido';
   const genres = (book.genres || []).map(g => g.name).join(', ');
+  const synopsisText = book.synopsis ? stripHtmlToText(book.synopsis) : '';
 
   return (
-    <article className="rounded-2xl overflow-hidden bg-readowl-purple shadow-lg ring-1 ring-readowl-purple/60">
+    <article className="overflow-hidden bg-readowl-purple shadow-lg ring-1 ring-readowl-purple/60 text-white">
       <div className="flex gap-3 p-3">
         <div className="w-[92px] sm:w-[110px] md:w-[120px] shrink-0 aspect-[3/4] rounded-md overflow-hidden bg-readowl-purple-extralight/20 ring-1 ring-readowl-purple/40">
           {book.coverUrl ? (
@@ -55,15 +57,17 @@ export function BookCard({ book }: { book: BookListItem }) {
           {/* Title button strip */}
           <Link
             href={href}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-readowl-light hover:bg-readowl-hover text-white font-ptserif text-lg ring-1 ring-readowl-purple transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
+            className="w-full inline-flex items-center gap-2 px-3 py-1.5 rounded-md bg-readowl-purple-light border-2 border-readowl-purple-extradark/80 hover:bg-readowl-purple-hover text-white font-ptserif text-lg transition focus:outline-none focus-visible:ring-2 focus-visible:ring-white/80"
           >
-            <span className="leading-tight" style={clamp2}>{book.title}</span>
+            <BookOpen size={18} />
+            <span className="leading-tight" style={clamp2}>
+              {book.title}</span>
           </Link>
 
           {/* Dark body */}
-          <div className="mt-2 rounded-md bg-readowl-dark text-white/90 p-3">
+          <div className="mt-2 rounded-md bg-readowl-purple-extradark text-white p-3">
             {/* Horizontal stats row */}
-            <div className="flex items-center gap-4 text-xs sm:text-sm flex-wrap">
+            <div className="flex items-center gap-4 text-xs sm:text-sm flex-wrap text-white">
               <span className="inline-flex items-center gap-1" title="Autor"><User2 size={16} /> {author}</span>
               {typeof book.views === 'number' && (
                 <span className="inline-flex items-center gap-1" title="Visualizações"><Eye size={16} /> {book.views.toLocaleString('pt-BR')}</span>
@@ -73,7 +77,7 @@ export function BookCard({ book }: { book: BookListItem }) {
                 <span className="inline-flex items-center gap-1" title="Capítulos"><BookText size={16} /> {book.chaptersCount}</span>
               )}
               {typeof book.commentsCount === 'number' && (
-                <span className="inline-flex items-center gap-1" title="Comentários"><MessageSquareText size={16} /> {book.commentsCount}</span>
+                <span className="inline-flex items-center gap-1" title="Comentários"><SquareText size={16} /> {book.commentsCount}</span>
               )}
               {typeof book.followersCount === 'number' && (
                 <span className="inline-flex items-center gap-1" title="Seguidores"><Bookmark size={16} /> {book.followersCount}</span>
@@ -81,13 +85,13 @@ export function BookCard({ book }: { book: BookListItem }) {
             </div>
 
             {/* Synopsis */}
-            {book.synopsis && (
-              <p className="mt-2 text-xs sm:text-sm text-white/85 leading-relaxed" style={clamp3}>{book.synopsis}</p>
+            {synopsisText && (
+              <p className="mt-2 text-xs sm:text-sm text-white leading-relaxed" style={clamp3}>{synopsisText}</p>
             )}
 
             {/* Genres */}
             {genres && (
-              <div className="mt-2 text-xs sm:text-sm text-white/85 flex items-center gap-2">
+              <div className="mt-2 text-xs sm:text-sm text-white flex items-center gap-2">
                 <Tags size={16} />
                 <span className="truncate" title={genres}>{genres}</span>
               </div>
