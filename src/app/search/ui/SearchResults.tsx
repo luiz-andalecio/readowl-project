@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import BookCard, { type BookListItem } from '@/components/book/BookCard';
 import type { BookStatus } from '@/types/book';
 
@@ -22,23 +22,28 @@ type ApiItem = {
 
 export default function SearchResults() {
   const params = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const query = (params?.get('q') || params?.get('query') || '').trim();
   const status = (params?.get('status') || '').trim();
-  const sort = (params?.get('sort') || '').trim();
+  const sort = (params?.get('sort') || 'trending').trim();
+  const order = ((params?.get('order') || 'desc').toLowerCase() === 'asc') ? 'asc' : 'desc';
+  const page = Math.max(1, Number(params?.get('page') || '1'));
+  const pageSize = Math.max(1, Number(params?.get('pageSize') || '10'));
   const genres = (params?.get('genres') || '').trim();
+  // genresMode removed
   const [items, setItems] = useState<BookListItem[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
 
   useEffect(() => {
     let ignore = false;
     setItems([]);
-    setCursor(null);
-    setHasMore(false);
+    setTotal(0);
+    setTotalPages(1);
     setError(null);
-    if (!query && !status && !genres) return; // allow filtering without text
     const load = async () => {
       setLoading(true);
       try {
@@ -46,13 +51,15 @@ export default function SearchResults() {
         if (query) qs.set('q', query);
         if (status) qs.set('status', status);
         if (genres) qs.set('genres', genres);
-        if (sort && sort !== 'genre') qs.set('sort', sort); // 'genre' handled client-side
-        qs.set('take', '20');
+        if (sort) qs.set('sort', sort);
+        if (order) qs.set('order', order);
+        qs.set('page', String(page));
+        qs.set('pageSize', String(pageSize));
         const res = await fetch(`/api/search?${qs.toString()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data: { items: ApiItem[]; page: { nextCursor: string | null; hasMore: boolean } } = await res.json();
+        const data: { items: ApiItem[]; page: { page: number; pageSize: number; total: number; totalPages: number } } = await res.json();
         if (ignore) return;
-        let mapped = data.items.map<BookListItem>((b) => ({
+  const mapped = data.items.map<BookListItem>((b) => ({
           id: b.id,
           slug: b.slug,
           title: b.title,
@@ -67,16 +74,10 @@ export default function SearchResults() {
           commentsCount: b._count?.comments,
           chaptersCount: b._count?.chapters,
         }));
-        if (sort === 'genre') {
-          mapped = mapped.sort((a, b) => {
-            const ga = (a.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
-            const gb = (b.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
-            return ga.localeCompare(gb, 'pt-BR') || a.title.localeCompare(b.title, 'pt-BR');
-          });
-        }
+        // server handles all sorts now
         setItems(mapped);
-        setCursor(data.page.nextCursor);
-        setHasMore(data.page.hasMore);
+        setTotal(data.page.total);
+        setTotalPages(data.page.totalPages);
       } catch (e) {
         if (!ignore) setError(e instanceof Error ? e.message : 'Erro ao buscar');
       } finally {
@@ -85,91 +86,35 @@ export default function SearchResults() {
     };
     load();
     return () => { ignore = true; };
-  }, [query, status, genres, sort]);
+  }, [query, status, genres, sort, order, page, pageSize]);
 
-  const loadMore = async () => {
-    if ((!query && !status && !genres) || !cursor || loading) return;
-    setLoading(true);
-    try {
-      const qs = new URLSearchParams();
-      if (query) qs.set('q', query);
-      if (status) qs.set('status', status);
-      if (genres) qs.set('genres', genres);
-      if (sort && sort !== 'genre') qs.set('sort', sort);
-      qs.set('take', '20');
-      qs.set('cursor', cursor);
-      const res = await fetch(`/api/search?${qs.toString()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data: { items: ApiItem[]; page: { nextCursor: string | null; hasMore: boolean } } = await res.json();
-      let mapped = data.items.map<BookListItem>((b) => ({
-        id: b.id,
-        slug: b.slug,
-        title: b.title,
-        synopsis: b.synopsis,
-        coverUrl: b.coverUrl ?? undefined,
-        views: b.totalViews ?? b.views,
-        ratingAvg: b.ratingAvg,
-        status: b.status as BookStatus,
-        createdAt: b.createdAt,
-        author: b.author,
-        genres: b.genres,
-        commentsCount: b._count?.comments,
-        chaptersCount: b._count?.chapters,
-      }));
-      if (sort === 'genre') {
-        mapped = mapped.sort((a, b) => {
-          const ga = (a.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
-          const gb = (b.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
-          return ga.localeCompare(gb, 'pt-BR') || a.title.localeCompare(b.title, 'pt-BR');
-        });
-      }
-      setItems((prev) => {
-        const next = [...prev, ...mapped];
-        if (sort === 'genre') {
-          next.sort((a, b) => {
-            const ga = (a.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
-            const gb = (b.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
-            return ga.localeCompare(gb, 'pt-BR') || a.title.localeCompare(b.title, 'pt-BR');
-          });
-        }
-        return next;
-      });
-      setCursor(data.page.nextCursor);
-      setHasMore(data.page.hasMore);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Erro ao buscar');
-    } finally {
-      setLoading(false);
-    }
+  const goToPage = (next: number) => {
+    const sp = new URLSearchParams(params?.toString());
+    sp.set('page', String(Math.max(1, Math.min(next, totalPages))));
+    router.replace(`${pathname}?${sp.toString()}`);
   };
 
   return (
     <section className="max-w-7xl w-full mx-auto px-3 sm:px-6 mt-6">
-      {query === '' && !status && !genres && (
-        <p className="text-white/70">Digite um termo na busca.</p>
-      )}
-      {(query || status || genres) && (
+      {
         <>
           <h2 className="text-white font-ptserif text-xl">Resultados {query ? <>para &quot;{query}&quot;</> : ''}</h2>
           {error && <p className="text-red-400 mt-3">{error}</p>}
           <div className="mt-4 flex flex-col gap-4">
             {items.map((b) => <BookCard key={b.id} book={b} />)}
           </div>
-          <div className="mt-6 flex justify-center">
-            {hasMore && (
-              <button onClick={loadMore} disabled={loading} className="px-4 py-2 bg-white/10 hover:bg-white/20 text-white rounded shadow disabled:opacity-50">
-                {loading ? 'Carregando...' : 'Carregar mais'}
-              </button>
-            )}
-            {!hasMore && items.length > 0 && (
-              <p className="text-white/60 text-sm">Fim dos resultados</p>
-            )}
+          <div className="mt-6 flex flex-col items-center gap-3 pb-6">
+            <div className="text-white/70 text-sm">Página {page} de {totalPages} • {total} resultados</div>
+            <div className="flex items-center gap-2">
+              <button onClick={() => goToPage(page - 1)} disabled={loading || page <= 1} className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded disabled:opacity-50">Anterior</button>
+              <button onClick={() => goToPage(page + 1)} disabled={loading || page >= totalPages} className="px-3 py-2 bg-white/10 hover:bg-white/20 text-white rounded disabled:opacity-50">Próxima</button>
+            </div>
             {!loading && items.length === 0 && !error && (
               <p className="text-white/70">Nenhum resultado.</p>
             )}
           </div>
         </>
-      )}
+      }
     </section>
   );
 }
