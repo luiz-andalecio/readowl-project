@@ -25,7 +25,9 @@ export default function Search() {
                 <BreadcrumbAuto anchor="static" base="/home" labelMap={{ search: "Busca" }} />
             </div>
             <main className="min-h-screen flex flex-col">
-                <SearchFilters />
+                <Suspense fallback={<div className="text-white/70 px-3 sm:px-6 mt-6">Carregando…</div>}>
+                    <SearchFilters />
+                </Suspense>
                 <Suspense fallback={<div className="text-white/70 px-3 sm:px-6 mt-6">Carregando…</div>}>
                     <SearchResults />
                 </Suspense>
