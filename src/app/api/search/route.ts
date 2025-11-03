@@ -36,7 +36,12 @@ export async function GET(req: NextRequest) {
     where.title = { contains: q, mode: 'insensitive' };
   }
   if (genres.length) {
-    where.genres = { some: { name: { in: genres } } };
+    // Require ALL selected genres: AND over selected names, each with a SOME condition
+    const andArr = Array.isArray(where.AND) ? where.AND : (where.AND ? [where.AND] : []);
+    where.AND = [
+      ...andArr,
+      ...genres.map((g) => ({ genres: { some: { name: g } } })),
+    ];
   }
   if (statuses.length) {
     where.status = { in: statuses };

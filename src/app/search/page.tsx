@@ -2,6 +2,7 @@
 import Navbar from "@/components/ui/navbar/Navbar";
 import { BreadcrumbAuto } from "@/components/ui/navbar/Breadcrumb";
 import SearchResults from './ui/SearchResults';
+import SearchFilters from './ui/SearchFilters';
 import { Suspense, useEffect } from 'react';
 import { useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -24,6 +25,7 @@ export default function Search() {
                 <BreadcrumbAuto anchor="static" base="/home" labelMap={{ search: "Busca" }} />
             </div>
             <main className="min-h-screen flex flex-col">
+                <SearchFilters />
                 <Suspense fallback={<div className="text-white/70 px-3 sm:px-6 mt-6">Carregando…</div>}>
                     <SearchResults />
                 </Suspense>

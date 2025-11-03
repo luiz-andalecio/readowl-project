@@ -23,6 +23,9 @@ type ApiItem = {
 export default function SearchResults() {
   const params = useSearchParams();
   const query = (params?.get('q') || params?.get('query') || '').trim();
+  const status = (params?.get('status') || '').trim();
+  const sort = (params?.get('sort') || '').trim();
+  const genres = (params?.get('genres') || '').trim();
   const [items, setItems] = useState<BookListItem[]>([]);
   const [cursor, setCursor] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -35,15 +38,21 @@ export default function SearchResults() {
     setCursor(null);
     setHasMore(false);
     setError(null);
-    if (!query) return;
+    if (!query && !status && !genres) return; // allow filtering without text
     const load = async () => {
       setLoading(true);
       try {
-  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&take=20`, { cache: 'no-store' });
+        const qs = new URLSearchParams();
+        if (query) qs.set('q', query);
+        if (status) qs.set('status', status);
+        if (genres) qs.set('genres', genres);
+        if (sort && sort !== 'genre') qs.set('sort', sort); // 'genre' handled client-side
+        qs.set('take', '20');
+        const res = await fetch(`/api/search?${qs.toString()}`, { cache: 'no-store' });
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data: { items: ApiItem[]; page: { nextCursor: string | null; hasMore: boolean } } = await res.json();
         if (ignore) return;
-        const mapped = data.items.map<BookListItem>((b) => ({
+        let mapped = data.items.map<BookListItem>((b) => ({
           id: b.id,
           slug: b.slug,
           title: b.title,
@@ -58,6 +67,13 @@ export default function SearchResults() {
           commentsCount: b._count?.comments,
           chaptersCount: b._count?.chapters,
         }));
+        if (sort === 'genre') {
+          mapped = mapped.sort((a, b) => {
+            const ga = (a.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
+            const gb = (b.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
+            return ga.localeCompare(gb, 'pt-BR') || a.title.localeCompare(b.title, 'pt-BR');
+          });
+        }
         setItems(mapped);
         setCursor(data.page.nextCursor);
         setHasMore(data.page.hasMore);
@@ -66,19 +82,26 @@ export default function SearchResults() {
       } finally {
         if (!ignore) setLoading(false);
       }
-    }; 
+    };
     load();
     return () => { ignore = true; };
-  }, [query]);
+  }, [query, status, genres, sort]);
 
   const loadMore = async () => {
-    if (!query || !cursor || loading) return;
+    if ((!query && !status && !genres) || !cursor || loading) return;
     setLoading(true);
     try {
-  const res = await fetch(`/api/search?q=${encodeURIComponent(query)}&take=20&cursor=${encodeURIComponent(cursor)}`, { cache: 'no-store' });
+      const qs = new URLSearchParams();
+      if (query) qs.set('q', query);
+      if (status) qs.set('status', status);
+      if (genres) qs.set('genres', genres);
+      if (sort && sort !== 'genre') qs.set('sort', sort);
+      qs.set('take', '20');
+      qs.set('cursor', cursor);
+      const res = await fetch(`/api/search?${qs.toString()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data: { items: ApiItem[]; page: { nextCursor: string | null; hasMore: boolean } } = await res.json();
-      const mapped = data.items.map<BookListItem>((b) => ({
+      let mapped = data.items.map<BookListItem>((b) => ({
         id: b.id,
         slug: b.slug,
         title: b.title,
@@ -93,7 +116,24 @@ export default function SearchResults() {
         commentsCount: b._count?.comments,
         chaptersCount: b._count?.chapters,
       }));
-      setItems((prev) => [...prev, ...mapped]);
+      if (sort === 'genre') {
+        mapped = mapped.sort((a, b) => {
+          const ga = (a.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
+          const gb = (b.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
+          return ga.localeCompare(gb, 'pt-BR') || a.title.localeCompare(b.title, 'pt-BR');
+        });
+      }
+      setItems((prev) => {
+        const next = [...prev, ...mapped];
+        if (sort === 'genre') {
+          next.sort((a, b) => {
+            const ga = (a.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
+            const gb = (b.genres?.[0]?.name || '').toLocaleLowerCase('pt-BR');
+            return ga.localeCompare(gb, 'pt-BR') || a.title.localeCompare(b.title, 'pt-BR');
+          });
+        }
+        return next;
+      });
       setCursor(data.page.nextCursor);
       setHasMore(data.page.hasMore);
     } catch (e) {
@@ -105,12 +145,12 @@ export default function SearchResults() {
 
   return (
     <section className="max-w-7xl w-full mx-auto px-3 sm:px-6 mt-6">
-      {query === '' && (
+      {query === '' && !status && !genres && (
         <p className="text-white/70">Digite um termo na busca.</p>
       )}
-      {query && (
+      {(query || status || genres) && (
         <>
-          <h2 className="text-white font-ptserif text-xl">Resultados para &quot;{query}&quot;</h2>
+          <h2 className="text-white font-ptserif text-xl">Resultados {query ? <>para &quot;{query}&quot;</> : ''}</h2>
           {error && <p className="text-red-400 mt-3">{error}</p>}
           <div className="mt-4 flex flex-col gap-4">
             {items.map((b) => <BookCard key={b.id} book={b} />)}
